@@ -210,12 +210,12 @@ $canonical = '/projects/';
                 <img src="/images/projects/illerom.png" alt="">
             </div>
             <h3>Illerom</h3>
-            <p>My portal of open projects to try right away, even before they are finished: 9 games like Chess,
-                ThinkHop and Forkville, apps like FoodTrack, MyCurriculum and Fucina, and the SavOffice suite. Open
+            <p>My portal of open projects to try right away, even before they are finished: 10 games like Chess,
+                ThinkHop, Forkville and Jigsaw, apps like FoodTrack, MyCurriculum and Fucina, and the SavOffice suite. Open
                 code, no adverts.</p>
             <ul class="project-tags">
                 <li>Portal</li>
-                <li>15 projects</li>
+                <li>16 projects</li>
                 <li>Open source</li>
             </ul>
         </a>
@@ -228,11 +228,11 @@ $canonical = '/projects/';
                 <img src="/images/projects/savoffice.png" alt="">
             </div>
             <h3>SavOffice</h3>
-            <p>A free, open office of your own: 12 apps that work together, from documents, spreadsheets and
-                presentations to drive, calendar, forms and newsletters. One account, data in the European Union.</p>
+            <p>A free, open office of your own: 20 apps that work together, from documents, spreadsheets,
+                presentations and PDFs to drive, calendar, email, forms and newsletters. One account, data in the European Union.</p>
             <ul class="project-tags">
                 <li>Web app</li>
-                <li>12 apps</li>
+                <li>20 apps</li>
                 <li>In testing</li>
             </ul>
         </a>
