@@ -229,9 +229,11 @@ $canonical = '/projects/';
             </div>
             <h3>SavOffice</h3>
             <p>A free, open office of your own: 20 apps that work together, from documents, spreadsheets,
-                presentations and PDFs to drive, calendar, email, forms and newsletters. One account, data in the European Union.</p>
+                presentations and PDFs to drive, calendar, email, forms and newsletters. One account, data in the European Union,
+                in the browser or in the desktop app for Mac, Windows and Linux.</p>
             <ul class="project-tags">
                 <li>Web app</li>
+                <li>Desktop app</li>
                 <li>20 apps</li>
                 <li>In testing</li>
             </ul>
