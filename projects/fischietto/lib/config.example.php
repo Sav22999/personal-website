@@ -34,8 +34,15 @@ return [
     'notify_email' => '',
     'mail_from' => '',
 
-    // Public URL of the portal, used in emails (e.g. https://www.saveriomorelli.com/projects/ripasso-fipav/)
+    // Public URL of the portal, used in emails (e.g. https://www.saveriomorelli.com/projects/fischietto/)
     'public_url' => '',
+
+    // Optional: "Continue with SavAccount" (https://www.savaccount.eu). Create the service in the SavAccount panel with the
+    // return address https://www.saveriomorelli.com/projects/fischietto/api/index.php?r=auth.sav.callback (exactly this one) and
+    // copy here its client id and secret. Empty: the button is not shown.
+    'savaccount_client_id' => '',
+    'savaccount_client_secret' => '',
+    // 'savaccount_redirect_uri' => '',   // only if the return address registered there is a different one
 
     // Show error details in API responses. Keep it false in production.
     'debug' => false,

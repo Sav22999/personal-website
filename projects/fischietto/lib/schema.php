@@ -153,6 +153,37 @@ function email_tokens_table_sql(): string
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 }
 
+/**
+ * "Continua con SavAccount" in progress: bound to the key of the browser that started it, the state and the PKCE
+ * verifier; after SavAccount answers, its result and a single-use hand-off code (only hashes are kept).
+ */
+function sav_flows_table_sql(): string
+{
+    return 'CREATE TABLE IF NOT EXISTS ' . t('sav_flows') . " (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `key_hash` CHAR(64) NOT NULL,
+            `state_hash` CHAR(64) NOT NULL,
+            `handoff_hash` CHAR(64) NULL,
+            `mode` ENUM('login','connect') NOT NULL,
+            `user_id` INT UNSIGNED NULL,
+            `nonce` VARCHAR(64) NOT NULL,
+            `verifier` VARCHAR(80) NOT NULL,
+            `result` VARCHAR(20) NULL,
+            `target_id` INT UNSIGNED NULL,
+            `sub` VARCHAR(190) NULL,
+            `email` VARCHAR(190) NULL,
+            `name` VARCHAR(100) NULL,
+            `code_hash` CHAR(64) NULL,
+            `code_tries` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `code_until` DATETIME NULL,
+            `created_at` DATETIME NOT NULL,
+            `expires_at` DATETIME NOT NULL,
+            UNIQUE KEY `uq_state` (`state_hash`),
+            KEY `idx_handoff` (`handoff_hash`),
+            KEY `idx_expires` (`expires_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+}
+
 function prefix_raw(): string
 {
     return preg_replace('/[^A-Za-z0-9_]/', '', (string)(config()['table_prefix'] ?? 'fr_'));

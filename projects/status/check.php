@@ -93,7 +93,7 @@ function game_credentials(string $dir): ?array
 
 function fischietto_config(): ?array
 {
-    $file = PROJECTS . '/ripasso-fipav/lib/config.php';
+    $file = PROJECTS . '/fischietto/lib/config.php';
     if (!is_file($file)) return null;
     $config = require $file;
     $c = is_array($config) ? ($config['db'] ?? null) : null;
@@ -118,7 +118,7 @@ function mail_settings(string $source): ?array
 {
     if ($source === 'site') return site_mail_config();
     if ($source === 'fischietto') {
-        $file = PROJECTS . '/ripasso-fipav/lib/mail-config.php';
+        $file = PROJECTS . '/fischietto/lib/mail-config.php';
         $c = is_file($file) ? (require $file) : null;
         return is_array($c) && !empty($c['smtp_host']) && !empty($c['from_email']) ? $c : null;
     }
@@ -135,8 +135,8 @@ function mail_settings(string $source): ?array
 /** Latest schema version an app expects, read from its source (null when it cannot be found). */
 function expected_schema(string $dir): ?int
 {
-    if ($dir === 'ripasso-fipav') {
-        $src = (string)@file_get_contents(PROJECTS . '/ripasso-fipav/lib/bootstrap.php');
+    if ($dir === 'fischietto') {
+        $src = (string)@file_get_contents(PROJECTS . '/fischietto/lib/bootstrap.php');
         return preg_match('/\$version\s*>=\s*(\d+)\)\s*return;/', $src, $m) ? (int)$m[1] : null;
     }
     // most apps declare it in lib/bootstrap.php, Rendicontazione in lib/schema.php
@@ -312,7 +312,7 @@ function run_checks(array $groups): array
                     $results[$id] = schema_probe($id, app_credentials($s['dir'], $s['prefix']), $s['dir']);
                     break;
                 case 'fischietto-db':
-                    $results[$id] = schema_probe($id, fischietto_config(), 'ripasso-fipav');
+                    $results[$id] = schema_probe($id, fischietto_config(), 'fischietto');
                     break;
                 case 'game-db':
                     $table = valid_prefix($s['table'], 'rooms');

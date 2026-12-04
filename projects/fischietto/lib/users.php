@@ -200,8 +200,11 @@ function change_own_password(array $session, array $in): array
     $current = (string)($in['current'] ?? '');
     $new = (string)($in['new'] ?? '');
     $u = find_user($session['id']);
-    if (!$u || !password_verify($current, $u['password_hash'])) fail('La password attuale non è corretta.', 422, 'bad_current');
-    if (hash_equals($current, $new)) fail('La nuova password deve essere diversa da quella attuale.', 422, 'weak_password');
+    if (!$u) fail('Sessione scaduta: accedi di nuovo.', 401, 'unauthenticated');
+    // Whoever signs in only with SavAccount has no password yet: they choose the first one without a current one
+    $first = (string)$u['password_hash'] === '';
+    if (!$first && !password_verify($current, $u['password_hash'])) fail('La password attuale non è corretta.', 422, 'bad_current');
+    if (!$first && hash_equals($current, $new)) fail('La nuova password deve essere diversa da quella attuale.', 422, 'weak_password');
     validate_password($new, $u['email'], $u['name']);
     db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ?, must_change_password = 0 WHERE id = ?')->execute([password_hash($new, PASSWORD_DEFAULT), $u['id']]);
     // Close the other open sessions, keep the current one

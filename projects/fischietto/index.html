@@ -16,7 +16,7 @@
     <meta content="yes" name="apple-mobile-web-app-capable">
     <meta content="Fischietto" name="apple-mobile-web-app-title">
     <meta content="default" name="apple-mobile-web-app-status-bar-style">
-    <link href="assets/app.css?v=4.1.1-22" rel="stylesheet">
+    <link href="assets/app.css?v=4.3.0-1" rel="stylesheet">
     <script>
         try {
             var t = localStorage.getItem('fipav-theme');
@@ -78,6 +78,11 @@
                         </div>
                     </div>
                     <button class="btn btn-primary btn-block auth-submit" type="submit">Accedi</button>
+                    <div class="auth-or" data-sav-only hidden><span>oppure</span></div>
+                    <button class="btn btn-secondary btn-block btn-sav" data-sav-only data-sav-start hidden type="button">
+                        <svg aria-hidden="true" class="sav-mark" height="20" viewBox="0 0 512 512" width="20"><path d="M104 63.2 448.7 124 388 468.700 43.300 407.900ZM246 162a60 60 0 0 0-34 109c-32 13-51 46-58 95h184c-7-49-26-82-58-95a60 60 0 0 0-34-109Z" fill-rule="evenodd"/><rect height="104" transform="rotate(24 404 104)" width="104" x="352" y="52"/></svg>
+                        Continua con SavAccount
+                    </button>
                 </form>
 
                 <form autocomplete="on" hidden id="register-form" novalidate>
@@ -106,6 +111,11 @@
                                required type="password">
                     </div>
                     <button class="btn btn-primary btn-block auth-submit" type="submit">Crea account</button>
+                    <div class="auth-or" data-sav-only hidden><span>oppure</span></div>
+                    <button class="btn btn-secondary btn-block btn-sav" data-sav-only data-sav-start hidden type="button">
+                        <svg aria-hidden="true" class="sav-mark" height="20" viewBox="0 0 512 512" width="20"><path d="M104 63.2 448.7 124 388 468.700 43.300 407.900ZM246 162a60 60 0 0 0-34 109c-32 13-51 46-58 95h184c-7-49-26-82-58-95a60 60 0 0 0-34-109Z" fill-rule="evenodd"/><rect height="104" transform="rotate(24 404 104)" width="104" x="352" y="52"/></svg>
+                        Registrati con SavAccount
+                    </button>
                     <p class="form-hint center">Dopo la registrazione un amministratore dovrà abilitare il tuo account.
                         Come trattiamo i tuoi dati: <a href="privacy.html" rel="noopener" target="_blank">informativa
                             sulla privacy</a>.</p>
@@ -162,6 +172,13 @@
                 <button class="btn btn-primary btn-block auth-submit" type="submit">Salva e continua</button>
                 <button class="btn btn-ghost btn-block" id="force-logout" type="button">Esci</button>
             </form>
+
+            <!-- Back from SavAccount: a new account, or proving an account that already exists (filled by boot.js) -->
+            <div class="auth-panel auth-sav" hidden id="auth-sav">
+                <div aria-hidden="true" class="auth-panel-icon sav"><svg aria-hidden="true" class="sav-mark" height="26" viewBox="0 0 512 512" width="26"><path d="M104 63.2 448.7 124 388 468.700 43.300 407.900ZM246 162a60 60 0 0 0-34 109c-32 13-51 46-58 95h184c-7-49-26-82-58-95a60 60 0 0 0-34-109Z" fill-rule="evenodd"/><rect height="104" transform="rotate(24 404 104)" width="104" x="352" y="52"/></svg></div>
+                <div id="auth-sav-body"></div>
+                <button class="btn btn-ghost btn-block" data-auth-back type="button">Annulla</button>
+            </div>
 
             <div class="auth-panel" hidden id="auth-pending">
                 <div aria-hidden="true" class="auth-panel-icon">
@@ -797,13 +814,13 @@
                     </div>
                     <div class="profile-section-body">
                         <div class="profile-row" id="pw-closed">
-                            <span class="profile-row-text"><small>La nuova password deve avere almeno 10 caratteri, con tre tipi tra minuscole, maiuscole, numeri e simboli.</small></span>
+                            <span class="profile-row-text"><small id="pw-closed-hint">La nuova password deve avere almeno 10 caratteri, con tre tipi tra minuscole, maiuscole, numeri e simboli.</small></span>
                             <button class="btn btn-secondary" id="pw-open" type="button">Cambia password</button>
                         </div>
                         <form autocomplete="on" hidden id="password-form" novalidate>
                             <div class="form-msg error" hidden id="password-error"></div>
                             <input autocomplete="username" hidden id="pw-username" type="email">
-                            <div class="form-field">
+                            <div class="form-field" id="pw-current-field">
                                 <label for="pw-current">Password attuale</label>
                                 <input autocomplete="current-password" class="form-input" id="pw-current"
                                        required type="password">
@@ -828,6 +845,23 @@
                                 <button class="btn btn-primary" id="password-save" type="submit">Salva password</button>
                             </div>
                         </form>
+                    </div>
+                </div>
+
+                <div class="profile-section" hidden id="profile-sav">
+                    <div class="profile-section-head">
+                        <h2>SavAccount</h2>
+                        <p>Accedi a Fischietto con il tuo SavAccount, senza digitare la password.</p>
+                    </div>
+                    <div class="profile-section-body">
+                        <div class="form-msg error" hidden id="sav-error"></div>
+                        <div class="profile-row">
+                            <span class="profile-row-text"><strong id="sav-state"></strong><small id="sav-hint"></small></span>
+                            <button class="btn btn-secondary btn-sav" id="sav-connect" type="button"><svg aria-hidden="true" class="sav-mark" height="20" viewBox="0 0 512 512" width="20"><path d="M104 63.2 448.7 124 388 468.700 43.300 407.900ZM246 162a60 60 0 0 0-34 109c-32 13-51 46-58 95h184c-7-49-26-82-58-95a60 60 0 0 0-34-109Z" fill-rule="evenodd"/><rect height="104" transform="rotate(24 404 104)" width="104" x="352" y="52"/></svg>
+                                Collega SavAccount
+                            </button>
+                            <button class="btn btn-danger-ghost" hidden id="sav-unlink" type="button">Scollega</button>
+                        </div>
                     </div>
                 </div>
 
@@ -1000,8 +1034,8 @@
 
 <div aria-live="polite" class="toast" id="toast" role="status"></div>
 
-<script src="assets/version.js?v=4.1.1-22"></script>
-<script src="assets/api.js?v=4.1.1-22"></script>
-<script src="assets/boot.js?v=4.1.1-22"></script>
+<script src="assets/version.js?v=4.3.0-1"></script>
+<script src="assets/api.js?v=4.3.0-1"></script>
+<script src="assets/boot.js?v=4.3.0-1"></script>
 </body>
 </html>

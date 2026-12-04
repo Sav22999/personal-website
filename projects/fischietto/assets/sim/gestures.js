@@ -6,6 +6,8 @@
  * "L" / "R" are sides of the drawing.
  * Arms are described by two angles in degrees: the upper arm from straight down (positive = away from the body)
  * and the elbow bend added to it (positive = further outwards and up).
+ * Optional values after the hand shape: [3] / [4] visible length of upper arm and forearm (foreshortening),
+ * [5] direction of the hand, [6] scale of the hand (depth), [7] true when the arm is behind the back.
  */
 (function () {
     'use strict';
@@ -33,8 +35,20 @@
         serve: s => one(s, [90, 0, 'palm']),
         authorize: s => one(s, [90, 0, 'palm']),
         in: s => one(s, [24, 0, 'open']),
-        // Ball out: both arms bent at 90° at the elbow, forearms up, palms towards the court, fingers together
+        // Ball out (fig. 11.15): forearms raised vertically, hands open, palms towards oneself (the viewer sees the
+        // backs of the hands), fingers together
         out: () => ({L: [90, 90, 'flat'], R: [90, 90, 'flat']}),
+        // End of the set or of the match (fig. 11.9): forearms crossed on the chest, hands open (palms on the chest).
+        // The same gesture authorises the exchange of the players at a substitution (Indicazioni tecniche 4.1)
+        cross: () => ({L: [10, -138, 'flat', 1, 1.3], R: [10, -138, 'flat', 1, 1.3]}),
+        // Change of courts (fig. 11.3): one forearm in front of the chest, the other behind the back, fists closed;
+        // they then turn around the body (see MOTIONS.courts)
+        courts: () => ({L: [30, -139, 'fist', 0.9, 0.9], R: [30, -139, 'fist', 0.9, 0.9, null, null, true]}),
+        // Ball not tossed or released at the service hit (fig. 11.10): the extended arm is raised, palm up
+        toss: s => one(s, [125, 0, 'palmUp', 0.85, 0.85]),
+        // Pointing out a player (the two players of a positional fault, the Libero who set the ball...): the arm
+        // towards them, open palm
+        indicate: s => one(s, [46, 4, 'palm']),
         // Ball touched: like the time-out but higher, the vertical hand with its back towards the courts; the other
         // hand brushes its fingertips once, from close to the body to away from it (forwards)
         // The vertical hand is on the side of the team that touched the ball (s); the other hand brushes it
@@ -134,6 +148,23 @@
             const f = Math.cos(Math.PI * k);
             p[side] = [90, f >= 0 ? 0 : -180, k < 0.5 ? 'palm' : 'flat', 1 - 0.74 * k, Math.max(0.05, Math.abs(f) * (f >= 0 ? 1 : 1.02)), f >= 0 ? 90 : -90];
         },
+        // Change of courts: the forearm in front goes round to the back and the one behind comes to the front, twice
+        // (a whole turn around the body); at the sides of the body the forearms point at the viewer (shorter)
+        courts: (p, side, u) => {
+            const t = Math.max(0, Math.min(1, (u - 0.05) / 0.85)) * 2;
+            const h = Math.min(1, Math.floor(t)), k0 = t - h, k = k0 * k0 * (3 - 2 * k0);
+            const sw = Math.sin(Math.PI * k);
+            const lBack = (h === 0) === (k >= 0.5);
+            const arm = behind => [30 + 14 * sw, -139 + 85 * sw, 'fist', 0.9, 0.9 * (1 - 0.6 * sw), null, null, behind];
+            p.L = arm(lBack);
+            p.R = arm(!lBack);
+        },
+        // Ball not tossed or released: the extended arm rises from the side to above the shoulder (higher than the
+        // team-to-serve signal, so the two are not confused)
+        raise: (p, side, u) => {
+            const k0 = Math.max(0, Math.min(1, u / 0.6)), k = k0 * k0 * (3 - 2 * k0);
+            p[side] = [30 + 95 * k, 0, 'palmUp', 1 - 0.15 * k, 1 - 0.15 * k];
+        },
         swing: (p, side, u) => {
             const k = Math.min(1, u * 2);
             p[side] = [40 + 48 * k, 0, 'open'];
@@ -213,9 +244,11 @@
                 g = fourFingers(6, SKIN) + thumbOut(-inn, SKIN) + palmPath(SKIN) + XS.map(x => '<circle cx="' + x + '" cy="-12.3" r=".9" fill="' + OUT + '"/>').join('');
                 break;
             // Five fingers together
+            // Five fingers together, back of the hand towards the viewer (nails visible)
             case 'flat':
                 g = '<rect x="-6" y="-24" width="12" height="13" rx="4.5" fill="' + SKIN + '" stroke="' + OUT + '" stroke-width=".7"/>' +
                     '<path d="M-3 -23v10M0 -23.6v10.6M3 -23v10" stroke="' + OUT + '" stroke-width=".5"/>' + palmPath(SKIN) +
+                    [-4.4, -1.5, 1.5, 4.4].map(x => '<rect x="' + f1(x - 1) + '" y="-23.2" width="2" height="2.4" rx=".9" fill="#f7dccb" stroke="' + OUT + '" stroke-width=".35"/>').join('') +
                     capsule(-inn * 6, -4, 7, 3.4, -inn * 18, SKIN);
                 break;
             case 'point':
@@ -293,6 +326,10 @@
         // Team on each side of the user (the referee faces them, like a mirror)
         svg += '<text x="-18" y="246" font-family="Inter,sans-serif" font-size="12" font-weight="700" fill="' + tc[sides.left] + '">← Squadra ' + sides.left + '</text>' +
             '<text x="278" y="246" text-anchor="end" font-family="Inter,sans-serif" font-size="12" font-weight="700" fill="' + tc[sides.right] + '">Squadra ' + sides.right + ' →</text>';
+        // Arms behind the back (change of courts): hidden by the body
+        ['L', 'R'].forEach(k => {
+            if (pose[k] && pose[k][7]) svg += armSvg(k, pose[k]);
+        });
         // Legs and body, facing the user
         svg += '<rect x="108" y="168" width="18" height="64" rx="8" fill="#14181f"/><rect x="134" y="168" width="18" height="64" rx="8" fill="#14181f"/>';
         svg += '<rect x="98" y="76" width="64" height="100" rx="20" fill="' + SHIRT + '"/>';
@@ -304,7 +341,8 @@
         svg += '<path d="M122 70q8 16 16 0" fill="none" stroke="#3a4558" stroke-width="1.5"/><rect x="125" y="58" width="10" height="6" rx="2.5" fill="#c9ced8"/>';
         // Arms in front of the body when raised, the body covering them when down
         // A hand coming towards the viewer (palm down, in front) is drawn over the other arm
-        svg += pose.L && pose.L[2] === 'palmDown' ? armSvg('R', pose.R) + armSvg('L', pose.L) : armSvg('L', pose.L) + armSvg('R', pose.R);
+        const fr = k => (pose[k] && pose[k][7] ? '' : armSvg(k, pose[k]));
+        svg += pose.L && pose.L[2] === 'palmDown' ? fr('R') + fr('L') : fr('L') + fr('R');
         if (o.whistleOn) svg += '<g fill="none" stroke="#ffd54f" stroke-width="3" stroke-linecap="round"><path d="M164 30l12-8M168 42l15 0M164 54l12 8"/></g>';
         svg += '</svg>';
         return svg;
@@ -323,6 +361,8 @@
             const r = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, k < 0.5 ? a[2] : b[2],
                 num(a[3], 1) + (num(b[3], 1) - num(a[3], 1)) * k, num(a[4], 1) + (num(b[4], 1) - num(a[4], 1)) * k];
             if (a[5] != null || b[5] != null) r[5] = num(a[5], a[0] + a[1]) + (num(b[5], b[0] + b[1]) - num(a[5], a[0] + a[1])) * k;
+            const src = k < 0.5 ? a : b;
+            if (src[7]) r[7] = true;
             return r;
         };
         const show = () => {
@@ -372,6 +412,7 @@
         const r = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, k < 0.5 ? a[2] : b[2],
             numOr(a[3], 1) + (numOr(b[3], 1) - numOr(a[3], 1)) * k, numOr(a[4], 1) + (numOr(b[4], 1) - numOr(a[4], 1)) * k];
         if (a[5] != null || b[5] != null) r[5] = numOr(a[5], a[0] + a[1]) + (numOr(b[5], b[0] + b[1]) - numOr(a[5], a[0] + a[1])) * k;
+        if ((k < 0.5 ? a : b)[7]) r[7] = true;
         return r;
     }
 
@@ -414,7 +455,8 @@
             ex: el[0],
             ey: el[1],
             hand,
-            hd: arm[5] == null ? d2 : dir(side, arm[5])
+            hd: arm[5] == null ? d2 : dir(side, arm[5]),
+            back: !!arm[7]
         };
     }
 
@@ -458,5 +500,191 @@
         ];
     }
 
-    window.SimGestures = {play, stop, POSES, authorizeSteps, liveArms, frame};
+    // ---------- Catalogue of the official signals ----------
+    // Regole di gioco 2025-2028, fig. 11 (texts of the official descriptions) and Indicazioni tecniche 4.
+    // who: 'P' 1st referee, 'S' 2nd referee (as in the legend of fig. 11). One-hand signals are shown towards
+    // the team on the referee's left (side 'L').
+    const st = (pose, caption, dur, extra) => Object.assign({pose, side: 'L', caption, dur: dur || 2.2}, extra || {});
+    const SIGNALS = [
+        {
+            id: 'authorize', n: '11.1', title: 'Autorizzazione al servizio', who: 'P', refs: 'R. 12.3; Ind. tecn. 4.2.1',
+            text: 'Spostare la mano per indicare la direzione del servizio.',
+            note: 'Il 1° arbitro fischia con il braccio teso verso la squadra al servizio, poi lo piega portando la mano sulla spalla opposta. Il 2° arbitro non esegue nessun gesto.',
+            steps: authorizeSteps('L')
+        },
+        {
+            id: 'serve', n: '11.2', title: 'Squadra al servizio', who: 'PS', refs: 'R. 22.2.3.1a, 22.2.3.2c, 22.2.3.4',
+            text: 'Stendere il braccio verso il lato della squadra al servizio.',
+            note: 'Dopo un fallo sanzionato dal 2° arbitro, il 2° ripete il gesto del 1°. Tra questo gesto e quello del fallo il 1° arbitro non torna in posizione di riposo (Ind. tecn. 4.3).',
+            steps: [st('serve', 'Braccio teso verso il lato della squadra al servizio', 2.2)]
+        },
+        {
+            id: 'courts', n: '11.3', title: 'Cambio dei campi', who: 'P', refs: 'R. 18.2; Ind. tecn. 4.1',
+            text: 'Portare gli avambracci davanti al petto e dietro la schiena e ruotarli attorno al corpo, tenendo i pugni chiusi.',
+            note: 'A fine set il 1° arbitro, con un secondo fischio dopo il gesto di fine set, autorizza le squadre a cambiare campo; nel set decisivo anche all’8° punto. Il 2° arbitro non ripete il gesto.',
+            steps: [st('courts', 'Un avambraccio davanti al petto e l’altro dietro la schiena, pugni chiusi: ruotano attorno al corpo', 3.2, {motion: 'courts', once: true})]
+        },
+        {
+            id: 'timeout', n: '11.4', title: 'Tempo di riposo', who: 'PS', refs: 'R. 15.4.1; Ind. tecn. 4.1',
+            text: 'Poggiare il palmo di una mano sulle dita dell’altra tenuta verticalmente (a forma di “T”), quindi indicare la squadra richiedente.',
+            note: 'Fischia e segnala il 2° arbitro; il 1° lo fa solo se il 2° non ha percepito la richiesta.',
+            steps: [st('timeout', 'Palmo di una mano sulle dita dell’altra, verticale (T)', 1.9), st('serve', 'Quindi indica la squadra richiedente', 1.5)]
+        },
+        {
+            id: 'sub', n: '11.5', title: 'Sostituzione', who: 'PS', refs: 'R. 7.3.4, 15.5.2, 15.8, 15.10.3.3; Ind. tecn. 4.1',
+            text: 'Fare un movimento circolare degli avambracci l’uno attorno all’altro, tenendo i pugni chiusi.',
+            note: 'Il 2° arbitro fischia mentre si sposta vicino al palo dal lato della squadra richiedente ed esegue il gesto da fermo, dando le spalle al palo.',
+            steps: [st('sub', 'Pugni chiusi: gli avambracci girano l’uno attorno all’altro', 2.2, {motion: 'roll', once: true})]
+        },
+        {
+            id: 'yellow', n: '11.6a', title: 'Avvertimento', who: 'P', refs: 'R. 21.1, 21.6, 23.3.2.1',
+            text: 'Mostrare il cartellino giallo per l’avvertimento.', steps: [st('yellow', 'Cartellino giallo')]
+        },
+        {
+            id: 'red', n: '11.6b', title: 'Penalizzazione', who: 'P', refs: 'R. 21.3.1, 21.6, 23.3.2.2',
+            text: 'Mostrare il cartellino rosso per la penalizzazione.', steps: [st('red', 'Cartellino rosso')]
+        },
+        {
+            id: 'expulsion', n: '11.7', title: 'Espulsione', who: 'P', refs: 'R. 21.3.2, 21.6, 23.3.2.2',
+            text: 'Mostrare entrambi i cartellini nella stessa mano per l’espulsione.', steps: [st('expulsion', 'Giallo e rosso insieme, nella stessa mano')]
+        },
+        {
+            id: 'disqualification', n: '11.8', title: 'Squalifica', who: 'P', refs: 'R. 21.3.3, 21.6, 23.3.2.2',
+            text: 'Mostrare entrambi i cartellini separatamente nelle due mani per la squalifica.', steps: [st('disqualification', 'Giallo e rosso separati, uno per mano')]
+        },
+        {
+            id: 'endset', n: '11.9', title: 'Fine del set (o della gara)', who: 'PS', refs: 'R. 6.2, 6.3.1; Ind. tecn. 4.1',
+            text: 'Incrociare gli avambracci sul petto, con le mani aperte.',
+            note: 'Il 1° arbitro fischia ed esegue il gesto. Il 2° lo esegue, senza fischiare, solo se il 1° non si è accorto del termine del set.',
+            steps: [st('cross', 'Avambracci incrociati sul petto, mani aperte', 2.4)]
+        },
+        {
+            id: 'toss', n: '11.10', title: 'Palla non lanciata o lasciata al servizio', who: 'P', refs: 'R. 12.4.1; Ind. tecn. 4.3.3',
+            text: 'Alzare il braccio teso, con il palmo della mano verso l’alto.',
+            steps: [st('toss', 'Braccio teso che si alza, palmo verso l’alto', 2.2, {motion: 'raise', once: true})]
+        },
+        {
+            id: 'eight', n: '11.11', title: 'Ritardo al servizio', who: 'P', refs: 'R. 12.4.4; Ind. tecn. 4.3.2',
+            text: 'Mostrare otto dita divaricate.', steps: [st('eight', 'Otto dita divaricate')]
+        },
+        {
+            id: 'block', n: '11.12', title: 'Fallo di muro o velo', who: 'PS', refs: 'R. 12.5.1, 14.5, 14.6, 19.3.1.3; Ind. tecn. 4.3.9, 4.3.20',
+            text: 'Alzare verticalmente le braccia, con i palmi delle mani in avanti.',
+            note: 'In caso di velo il 1° arbitro indica poi con la mano i giocatori che lo hanno commesso.',
+            steps: [st('blockFault', 'Braccia alzate in verticale, palmi in avanti')]
+        },
+        {
+            id: 'position', n: '11.13', title: 'Fallo di posizione o rotazione', who: 'PS', refs: 'R. 7.5.1, 7.7.1, 24.3.2.2; Ind. tecn. 4.3.1, 4.3.8',
+            text: 'Fare un movimento circolare con l’indice di una mano.',
+            note: 'Per il fallo di posizione si indicano poi i due atleti in fallo.',
+            steps: [st('position', 'Movimento circolare con l’indice', 2.4, {motion: 'circle'}), st('indicate', 'Indica il primo atleta in fallo', 1.1), st('indicate', 'Indica il secondo atleta in fallo', 1.1, {pose: 'indicate2'})]
+        },
+        {
+            id: 'in', n: '11.14', title: 'Palla dentro', who: 'PS', refs: 'R. 8.3, 24.3.2.6; Ind. tecn. 4.3.10',
+            text: 'Stendere il braccio e le dita verso il suolo.',
+            note: 'Il braccio verso il centro del campo, palmo aperto, senza alcuna rotazione del polso.',
+            steps: [st('in', 'Braccio e dita tesi verso il suolo')]
+        },
+        {
+            id: 'out', n: '11.15', title: 'Palla fuori', who: 'PS', refs: 'R. 8.4, 12.6.2.2, 13.3.2, 14.6.4; Ind. tecn. 4.3.11',
+            text: 'Alzare gli avambracci verticalmente, con le mani aperte e i palmi verso di sé.',
+            note: 'Se l’ultimo tocco è della squadra dello stesso lato in cui la palla esce, il gesto è quello di palla toccata. Per l’antenna non si indica l’antenna.',
+            steps: [st('out', 'Avambracci verticali, mani aperte, palmi verso di sé')]
+        },
+        {
+            id: 'catch', n: '11.16', title: 'Palla trattenuta', who: 'P', refs: 'R. 9.3.3, 23.3.2.3b',
+            text: 'Alzare lentamente l’avambraccio, con il palmo della mano verso l’alto.',
+            steps: [st('catch', 'L’avambraccio si alza lentamente, palmo verso l’alto', 2.2, {motion: 'lift', once: true})]
+        },
+        {
+            id: 'double', n: '11.17', title: 'Doppio tocco', who: 'P', refs: 'R. 9.3.4, 23.3.2.3b',
+            text: 'Alzare due dita divaricate.', steps: [st('double', 'Due dita divaricate')]
+        },
+        {
+            id: 'four', n: '11.18', title: 'Quattro tocchi', who: 'P', refs: 'R. 9.3.1, 23.3.2.3b',
+            text: 'Alzare quattro dita divaricate.', steps: [st('four', 'Quattro dita divaricate')]
+        },
+        {
+            id: 'net', n: '11.19', title: 'Tocco della rete · servizio che non supera la rete', who: 'PS', refs: 'R. 11.4.4, 12.6.2.1, 24.3.2.3; Ind. tecn. 4.3.6, 4.3.17',
+            text: 'Indicare il lato interessato della rete con la mano corrispondente.',
+            note: 'Senza toccare il bordo superiore della rete.',
+            steps: [st('net', 'La mano di quel lato indica il lato interessato della rete')]
+        },
+        {
+            id: 'reach', n: '11.20', title: 'Invasione al di sopra della rete', who: 'P', refs: 'R. 11.4.1, 13.3.1, 14.6.1',
+            text: 'Mettere una mano al di sopra della rete, con il palmo verso il basso.',
+            steps: [st('reach', 'Mano sopra la rete, palmo verso il basso')]
+        },
+        {
+            id: 'attack', n: '11.21', title: 'Fallo d’attacco', who: 'PS', refs: 'R. 13.3.3–13.3.6, 24.3.2.4; Ind. tecn. 4.3.21, 4.3.22',
+            text: 'Effettuare un movimento dall’alto verso il basso con l’avambraccio, con la mano aperta.',
+            note: 'Su palleggio del Libero nella sua zona d’attacco, il 1° arbitro indica poi il Libero.',
+            steps: [st('attack', 'Dall’alto verso il basso con l’avambraccio, mano aperta', 2.2, {motion: 'spike', once: true})]
+        },
+        {
+            id: 'line', n: '11.22', title: 'Invasione · palla nello spazio inferiore · piede al servizio', who: 'PS', refs: 'R. 11.2.2, 11.4.2, 11.4.3, 12.4.3, 24.3.2.1; Ind. tecn. 4.3.7, 4.3.15, 4.3.16',
+            text: 'Indicare con il dito la linea centrale o la linea interessata.',
+            note: 'Senza oscillare il braccio.',
+            steps: [st('line', 'Il dito indica la linea centrale o la linea interessata')]
+        },
+        {
+            id: 'doublefault', n: '11.23', title: 'Doppio fallo ed azione da rigiocare', who: 'PS', refs: 'R. 6.1.2.2, 17.1.1, 17.2; Ind. tecn. 4.3.25',
+            text: 'Alzare verticalmente i pollici.',
+            note: 'Poi il 1° arbitro indica la squadra che ripete il servizio.',
+            steps: [st('doubleFault', 'Pollici alzati verticalmente', 2.0), st('serve', 'Poi indica la squadra al servizio', 1.5)]
+        },
+        {
+            id: 'touched', n: '11.24', title: 'Palla toccata', who: 'PS', refs: 'R. 14.6.4, 24.3.2.6; Ind. tecn. 4.3.11',
+            text: 'Sfregare con il palmo di una mano le dita dell’altra posta verticalmente.',
+            steps: [st('touched', 'Il palmo di una mano sfrega le dita dell’altra, verticale', 2.4, {motion: 'brush'})]
+        },
+        {
+            id: 'delay', n: '11.25', title: 'Avvertimento o penalizzazione per ritardo', who: 'P', refs: 'R. 15.11.3, 16.2.2, 16.2.3; Ind. tecn. 4.5',
+            text: 'Coprire il polso con il cartellino giallo (avvertimento) o con il cartellino rosso (penalizzazione).',
+            note: 'Al polso dal lato della squadra sanzionata, senza chiamare il capitano al seggiolone.',
+            steps: [st('delayY', 'Avvertimento: cartellino giallo al polso', 2.2), st('rest', '', 0.4), st('delayR', 'Penalizzazione: cartellino rosso al polso', 2.2)]
+        },
+        // Indicazioni tecniche: signals not in fig. 11
+        {
+            id: 'exchange', n: 'IT 4.1', title: 'Autorizzazione allo scambio (sostituzione)', who: 'S', refs: 'Ind. tecn. 4.1', group: 'it',
+            text: 'Quando il segnapunti inizia la trascrizione, il 2° arbitro autorizza lo scambio tra i giocatori incrociando gli avambracci di fronte al petto, palmi aperti.',
+            note: 'Non serve per le sostituzioni richieste tramite tablet, salvo rallentamenti dei giocatori.',
+            steps: [st('cross', 'Avambracci incrociati di fronte al petto, palmi aperti', 2.2)]
+        },
+        {
+            id: 'improper', n: 'IT 4.6', title: 'Richiesta impropria', who: 'S', refs: 'R. 16.1; Ind. tecn. 4.6', group: 'it',
+            text: 'Il 2° arbitro fischia e respinge la richiesta, stendendo il braccio lontano dal busto con il palmo della mano rivolto all’indietro.',
+            note: 'Durante l’azione esegue solo il gesto, senza fischiare; a fine azione fischia e lo ripete.',
+            steps: [st('improper', 'Braccio teso lontano dal busto, palmo rivolto all’indietro')]
+        },
+        {
+            id: 'chest4', n: 'IT 4.4', title: 'Collaborazione: quattro tocchi', who: 'S', refs: 'R. 24.2.2; Ind. tecn. 4.4, 4.3.13', group: 'it',
+            text: 'Il 2° arbitro segnala al 1° in modo discreto, davanti al petto e con le mani vicino al corpo, senza fischiare e senza insistere.',
+            steps: [st('chest4', 'Quattro dita davanti al petto')]
+        },
+        {
+            id: 'chest2', n: 'IT 4.4', title: 'Collaborazione: doppio tocco', who: 'S', refs: 'R. 24.2.2; Ind. tecn. 4.4', group: 'it',
+            text: 'Segnalazione discreta davanti al petto, solo se il 1° arbitro non poteva vedere il tocco.',
+            steps: [st('chest2', 'Due dita davanti al petto')]
+        },
+        {
+            id: 'chestCatch', n: 'IT 4.4', title: 'Collaborazione: palla trattenuta', who: 'S', refs: 'R. 24.2.2; Ind. tecn. 4.4', group: 'it',
+            text: 'Segnalazione discreta davanti al petto, solo se il 1° arbitro non poteva vedere il tocco.',
+            steps: [st('chestCatch', 'Palmo in alto davanti al petto')]
+        },
+        {
+            id: 'chestTouched', n: 'IT 4.4', title: 'Collaborazione: palla toccata', who: 'S', refs: 'R. 24.2.2; Ind. tecn. 4.4, 4.3.11', group: 'it',
+            text: 'Terminata l’azione, il 2° arbitro segnala al 1° in modo discreto la palla toccata, restando dal lato della rete in cui si trova.',
+            steps: [st('chestTouched', 'Le mani si toccano sulla punta delle dita, a tetto, davanti al petto')]
+        },
+        {
+            id: 'askCap', n: 'IT 4.2.2', title: 'Chiamata del capitano in gioco', who: 'PS', refs: 'Ind. tecn. 3.6.2, 4.2.2', group: 'it',
+            text: 'L’indice tocca il petto all’altezza del numero (dove il capitano porta la fascetta), con un solo movimento.',
+            steps: [st('askCap', 'L’indice tocca il petto all’altezza del numero', 2.0, {motion: 'tapChest', once: true})]
+        },
+    ];
+    // Second player of a positional fault: a little further along
+    POSES.indicate2 = s => one(s, [62, 10, 'palm']);
+
+    window.SimGestures = {play, stop, POSES, authorizeSteps, liveArms, frame, SIGNALS};
 })();

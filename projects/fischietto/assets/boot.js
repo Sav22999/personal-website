@@ -145,7 +145,7 @@
     }
 
     function showPanel(id) {
-        ['auth-forms', 'auth-forgot', 'auth-force', 'auth-pending'].forEach(p => {
+        ['auth-forms', 'auth-forgot', 'auth-force', 'auth-pending', 'auth-sav'].forEach(p => {
             $(p).hidden = p !== id;
         });
     }
@@ -349,6 +349,248 @@
         window.location.reload();
     });
 
+    // ---------- Continua con SavAccount (lib/savaccount.php) ----------
+    // A random key kept in this tab binds the sign-in to this browser: SavAccount comes back with ?sav=<hand-off code>,
+    // which works only together with the key (or with ?sav_error=…).
+
+    const SAV_ERRORS = {
+        cancelled: 'Hai annullato l’accesso con SavAccount.',
+        expired: 'Questo accesso con SavAccount è scaduto: ricomincia.',
+        failed: 'SavAccount non è riuscito a confermare chi sei. Riprova.',
+    };
+    const savKey = {
+        make() {
+            const b = new Uint8Array(32);
+            crypto.getRandomValues(b);
+            const k = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+            try {
+                sessionStorage.setItem('fipav-sav-key', k);
+                sessionStorage.setItem('fipav-sav-back', location.hash);
+            } catch (e) {
+            }
+            return k;
+        },
+        get() {
+            try {
+                return sessionStorage.getItem('fipav-sav-key') || '';
+            } catch (e) {
+                return '';
+            }
+        },
+        back() {
+            try {
+                return sessionStorage.getItem('fipav-sav-back') || '';
+            } catch (e) {
+                return '';
+            }
+        },
+        clear() {
+            try {
+                sessionStorage.removeItem('fipav-sav-key');
+                sessionStorage.removeItem('fipav-sav-back');
+            } catch (e) {
+            }
+        },
+    };
+    const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+    function showSavButtons(on) {
+        document.querySelectorAll('[data-sav-only]').forEach(el => {
+            el.hidden = !on;
+        });
+    }
+
+    /** Goes to SavAccount. mode 'connect' links the signed-in account (from the profile). */
+    async function startSav(mode, btn) {
+        if (btn) btn.disabled = true;
+        try {
+            const key = savKey.make();
+            const res = await Api.post('auth.sav.start', {mode: mode || 'login', key}, {silentAuth: true});
+            location.assign(res.url);
+        } catch (err) {
+            savKey.clear();
+            if (btn) btn.disabled = false;
+            throw err;
+        }
+    }
+
+    window.FischiettoSav = {start: startSav};
+
+    document.querySelectorAll('[data-sav-start]').forEach(b => b.addEventListener('click', async () => {
+        setAuthMessage('');
+        try {
+            await startSav('login', b);
+        } catch (err) {
+            setAuthMessage(err.message);
+        }
+    }));
+
+    function showSavPanel(html) {
+        bootScreen.hidden = true;
+        appRoot.hidden = true;
+        authScreen.classList.remove('overlay');
+        authScreen.hidden = false;
+        showSavButtons(true);
+        $('auth-sav-body').innerHTML = html;
+        showPanel('auth-sav');
+    }
+
+    function savMessage(text) {
+        const el = $('sav-msg');
+        if (!el) return;
+        el.textContent = text || '';
+        el.hidden = !text;
+    }
+
+    /** Signed in (after SavAccount): the same paths as the sign-in with the password. */
+    async function savSignedIn(res) {
+        savKey.clear();
+        if (res.user.mustChangePassword) return showForceChange(res.user);
+        await startApp(res.user);
+    }
+
+    /** An error of the last steps: accounts waiting for an administrator and disabled ones get their own panel. */
+    function savFailed(err) {
+        if (err.code === 'pending') {
+            savKey.clear();
+            showPending('Account in attesa', err.message);
+        } else if (err.code === 'disabled') {
+            savKey.clear();
+            showPending('Account disabilitato', err.message);
+        } else if (err.code === 'sav_expired') {
+            savKey.clear();
+            switchAuthTab('login');
+            setAuthMessage(err.message);
+        } else savMessage(err.message);
+    }
+
+    async function savSubmit(form, call) {
+        setBusy(form, true);
+        savMessage('');
+        try {
+            await call();
+        } catch (err) {
+            savFailed(err);
+        } finally {
+            setBusy(form, false);
+        }
+    }
+
+    function showSavSignup(handoff, key, d) {
+        showSavPanel('<h2>Crea il tuo account</h2>' +
+            '<p>SavAccount ha confermato <strong>' + esc(d.email) + '</strong>. Non serve una password: accederai con SavAccount. ' +
+            'Come per ogni registrazione, un amministratore dovrà abilitare il tuo account.</p>' +
+            '<div class="form-msg error" hidden id="sav-msg"></div>' +
+            '<form id="sav-signup-form" novalidate><div class="form-field"><label for="sav-name">Nome e cognome</label>' +
+            '<input autocomplete="name" class="form-input" id="sav-name" maxlength="100" required value="' + esc(d.name || '') + '"></div>' +
+            '<label class="sav-check"><input id="sav-privacy" type="checkbox"><span>Ho letto l’<a href="privacy.html" rel="noopener" target="_blank">informativa sulla privacy</a></span></label>' +
+            '<button class="btn btn-primary btn-block auth-submit" type="submit">Crea account</button></form>');
+        $('sav-signup-form').addEventListener('submit', e => {
+            e.preventDefault();
+            const name = $('sav-name').value.trim();
+            if (name.length < 2) return savMessage('Inserisci nome e cognome.');
+            if (!$('sav-privacy').checked) return savMessage('Per creare l’account devi aver letto l’informativa sulla privacy.');
+            savSubmit(e.target, async () => {
+                const res = await Api.post('auth.sav.create', {handoff, key, name, acceptPrivacy: true}, {silentAuth: true});
+                savKey.clear();
+                showPending('Account creato', res.message);
+            });
+        });
+        setTimeout(() => $('sav-name').focus(), 0);
+    }
+
+    function showSavLink(handoff, key, d) {
+        const pw = d.hasPassword;
+        showSavPanel('<h2>È il tuo account?</h2>' +
+            '<p>Esiste già un account Fischietto con <strong>' + esc(d.email) + '</strong>. Dimostra una volta che è tuo: da allora SavAccount ti farà accedere direttamente.</p>' +
+            '<div class="form-msg error" hidden id="sav-msg"></div>' +
+            (pw ? '<form id="sav-pw-form" novalidate><input autocomplete="username" hidden type="email" value="' + esc(d.email) + '">' +
+                '<div class="form-field"><label for="sav-password">Password del tuo account Fischietto</label>' +
+                '<input autocomplete="current-password" class="form-input" id="sav-password" required type="password"></div>' +
+                '<button class="btn btn-primary btn-block auth-submit" type="submit">Collega e accedi</button></form>' +
+                '<div class="auth-or"><span>oppure</span></div>' : '') +
+            '<form id="sav-code-form" novalidate><p class="form-hint">Ti inviamo un codice a <strong>' + esc(d.email) + '</strong>.</p>' +
+            '<button class="btn btn-secondary btn-block" id="sav-send-code" type="button">Inviami un codice</button>' +
+            '<div hidden id="sav-code-box"><div class="form-field"><label for="sav-code">Codice ricevuto per email</label>' +
+            '<input autocomplete="one-time-code" class="form-input" id="sav-code" inputmode="numeric" maxlength="6" pattern="[0-9]*"></div>' +
+            '<button class="btn btn-primary btn-block auth-submit" type="submit">Collega e accedi</button></div></form>');
+        if (pw) {
+            $('sav-pw-form').addEventListener('submit', e => {
+                e.preventDefault();
+                const password = $('sav-password').value;
+                if (!password) return savMessage('Inserisci la password.');
+                savSubmit(e.target, async () => savSignedIn(await Api.post('auth.sav.link', {handoff, key, password}, {silentAuth: true})));
+            });
+            setTimeout(() => $('sav-password').focus(), 0);
+        }
+        $('sav-send-code').addEventListener('click', async e => {
+            const b = e.currentTarget;
+            b.disabled = true;
+            savMessage('');
+            try {
+                await Api.post('auth.sav.code', {handoff, key}, {silentAuth: true});
+                $('sav-code-box').hidden = false;
+                b.textContent = 'Inviami un nuovo codice';
+                $('sav-code').focus();
+            } catch (err) {
+                savFailed(err);
+            } finally {
+                b.disabled = false;
+            }
+        });
+        $('sav-code-form').addEventListener('submit', e => {
+            e.preventDefault();
+            const code = $('sav-code').value.replace(/\D/g, '');
+            if (code.length !== 6) return savMessage('Il codice ha 6 cifre.');
+            savSubmit(e.target, async () => savSignedIn(await Api.post('auth.sav.link', {handoff, key, code}, {silentAuth: true})));
+        });
+    }
+
+    /**
+     * Back from SavAccount. Returns true when it took over the page (signed in, or a last step to do); otherwise the
+     * normal startup goes on, with a message to show (or none).
+     */
+    let savNote = '';
+
+    async function finishSav(handoff) {
+        const key = savKey.get();
+        if (!key) {
+            savNote = SAV_ERRORS.expired;
+            return false;
+        }
+        try {
+            const res = await Api.post('auth.sav.finish', {handoff, key}, {silentAuth: true});
+            // Linked from the profile: the session was already there, the normal startup reads it (and its token)
+            if (res.connected) {
+                savKey.clear();
+                savNote = 'SavAccount collegato: da ora puoi accedere anche con SavAccount.';
+                return false;
+            }
+            if (res.user && res.csrf) {
+                await savSignedIn(res);
+                return true;
+            }
+            if (res.signup) showSavSignup(handoff, key, res.signup);
+            else if (res.link) showSavLink(handoff, key, res.link);
+            else return false;
+            return true;
+        } catch (err) {
+            savKey.clear();
+            if (err.code === 'pending' || err.code === 'disabled') {
+                bootScreen.hidden = true;
+                authScreen.hidden = false;
+                showSavButtons(true);
+                showPending(err.code === 'pending' ? 'Account in attesa' : 'Account disabilitato', err.message);
+                return true;
+            }
+            savNote = err.message;
+            return false;
+        }
+    }
+
+    // The cancel button of the SavAccount panel also forgets the sign-in in progress
+    $('auth-sav').querySelector('[data-auth-back]').addEventListener('click', () => savKey.clear());
+
     // ---------- Portal startup ----------
 
     function loadScript(src) {
@@ -384,9 +626,11 @@
         window.APP_CONTENT = content;
         window.Store.load(state.state || {});
         appRoot.hidden = false;
-        await loadScript('assets/app.js?v=4.1.1-22');
+        await loadScript('assets/app.js?v=4.3.0-1');
         appStarted = true;
         bootScreen.hidden = true;
+        if (savNote && window.showToast) window.showToast(savNote);
+        savNote = '';
     }
 
     Api.onUnauthenticated(() => {
@@ -424,7 +668,18 @@
     }
 
     (async () => {
-        const token = new URLSearchParams(location.search).get('verify');
+        const qs = new URLSearchParams(location.search);
+        const sav = qs.get('sav'), savErr = qs.get('sav_error');
+        if (sav || savErr) {
+            // The page goes back to where the sign-in started (e.g. the profile), without the codes in the address
+            history.replaceState(null, '', location.pathname + (savKey.back() || location.hash));
+            if (savErr) {
+                savKey.clear();
+                savNote = SAV_ERRORS[savErr] || SAV_ERRORS.failed;
+            } else if (/^[a-f0-9]{64}$/.test(sav) && await finishSav(sav)) return;
+            else if (!/^[a-f0-9]{64}$/.test(sav)) savNote = SAV_ERRORS.expired;
+        }
+        const token = qs.get('verify');
         if (token) {
             history.replaceState(null, '', location.pathname + location.hash);
             const user = await confirmEmailLink(token);
@@ -434,9 +689,15 @@
         }
         try {
             const me = await Api.me();
+            window.APP_SAV = !!me.savaccount;
+            showSavButtons(window.APP_SAV);
             if (me.user && me.user.canUse && me.user.mustChangePassword) showForceChange(me.user);
             else if (me.user && me.user.canUse) await startApp(me.user);
-            else showAuth(false);
+            else {
+                showAuth(false);
+                if (savNote) setAuthMessage(savNote);
+                savNote = '';
+            }
         } catch (err) {
             if (err.code === 'must_change_password') showForceChange(window.APP_USER || null);
             else if (err.code === 'email_unverified') {

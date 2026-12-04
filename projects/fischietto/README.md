@@ -3,12 +3,17 @@
 Portal for revising the FIPAV (Italian Volleyball Federation) rulebook: quizzes, regulatory references, official documents, and personal statistics.
 Questions and regulatory citations reside in the MySQL database and are served through an authenticated API; statistics, bookmarks, and in-progress quizzes are stored per user.
 
-Online: `https://www.saveriomorelli.com/projects/ripasso-fipav/`
+Online: `https://www.saveriomorelli.com/projects/fischietto/`
+
+The old address `/projects/ripasso-fipav/` still works: its folder (`projects/ripasso-fipav/`, only `index.php`, `.htaccess`
+and `sw.js`) redirects every page, email link and API call to the same path under `/projects/fischietto/`, keeping the
+parameters and carrying the sign-in cookie over, and replaces the old service worker with one that removes itself.
+Keep that folder online. After the move, `lib/config.php` on the server needs `public_url` set to the new address.
 
 ## Structure
 
 ```
-ripasso-fipav/
+fischietto/
 ├── index.html            portal interface (auth, quiz, review, documents, statistics, profile)
 ├── admin.html            management panel (overview, users, questions, references, feedback, documents)
 ├── simulazione.html      match simulation (beta, available to all users)
@@ -95,6 +100,37 @@ Animated 2.5D match simulation to practice real-time refereeing decisions as 1st
 - `assets/sim/situations.js`: situation catalog with regulatory guidance and citations (tagged `SIM-<situation>`).
 - `assets/sim/gestures.js`: animated official referee signals (Rules 22.2.3 and 30.1, Technical Guidelines 4).
 - `assets/sim/ui.js`: simulation settings, game loop, referee decision inputs, statistics.
+- Before the match (`assets/sim/prematch.js`, contents in `assets/sim/prematch-data.js`): the match protocol
+  (Normative federali 3.3.1, Serie B, also for regional championships) as review, quiz or real-time clock, and
+  pre-match checks (field and equipment, homologation, CAMP3, identity, ATL2, TEC1, DIR1, medical staff, scorer,
+  CAMPRISOC and defibrillator). Answers are recorded in the simulation statistics, category «pregara».
+- Formations and back-row players (`assets/sim/formazioni.js`): «Impara passo passo», eleven short lessons with the tricks
+  to know who is a front-row and who a back-row player (setter and rotation P1–P6, opposite in diagonal, Libero,
+  switch after the service, rotation only at side-out) and the back-row / Libero attack faults, each tried on a court seen
+  from above (SVG) or in 3D from the 1st or the 2nd referee's place (render3d.js, choice kept in localStorage `fz-view`); «Allenamento rilevazione formazione», random actions (service formation, switch, attack) in three levels with
+  the reasoning step by step. Answers are recorded in the simulation statistics, category «formazioni».
+- Exceptional events: injuries during the rally (replayed) and between rallies (regular / exceptional substitution,
+  3' recovery, incomplete team), Libero injured on court and Libero re-designation (`Match.injuryCase`,
+  `liberoInjuryCase`, `redesignCase` in `engine.js`, event kind `case`), outside interference, ball not tossed /
+  let fall at the service, screening, ball on a basketball backboard (`SimEngine.BOARD`). Setting «Giocatori a
+  referto» (12, 8 or 6 + Libero) makes the bench short enough for exceptional substitutions and incomplete teams.
+
+## Continue with SavAccount
+
+"Continua con SavAccount" (`lib/savaccount.php`, routes `auth.sav.*`): sign-in through https://www.savaccount.eu
+(OpenID Connect, code flow with PKCE S256; the client secret stays on the server). Shown only when `lib/config.php` has
+`savaccount_client_id` and `savaccount_client_secret`. The service registered in the SavAccount panel must have exactly
+this return address: `https://www.saveriomorelli.com/projects/fischietto/api/index.php?r=auth.sav.callback`
+(`savaccount_redirect_uri` in the config overrides it).
+
+- The browser keeps a random key in `sessionStorage`; SavAccount comes back to the callback, which sends the browser to
+  the portal with a single-use hand-off code (`?sav=`) that works only together with that key.
+- A SavAccount already linked signs in; an address nobody has creates an account without password that, like every
+  registration, waits for an administrator (level 0, pending); an existing confirmed account is linked only after its
+  password or a 6-digit code sent by email; an account whose address was never confirmed is taken over (its password and
+  sessions are dropped).
+- Profile: link / unlink SavAccount (unlinking needs a password), and accounts without a password can choose one.
+- Database: `users.sav_sub` and the `sav_flows` table (schema v8, created automatically).
 
 ## Profile and Navigation
 

@@ -50,6 +50,21 @@
         }
     }
 
+    /** Answers of the exercises before the match: only the statistics (no match is being played). */
+    function recordPre(sitId, ok) {
+        const sit = SIT[sitId] || {cat: 'pregara'};
+        const c = simData.byCat[sit.cat] || (simData.byCat[sit.cat] = {c: 0, w: 0, h: 0});
+        const s = simData.bySit[sitId] || (simData.bySit[sitId] = {c: 0, w: 0});
+        if (ok) {
+            c.c++;
+            s.c++;
+        } else {
+            c.w++;
+            s.w++;
+        }
+        saveSimData();
+    }
+
     function record(sitId, ok, helped, warn) {
         const sit = SIT[sitId] || SIT.wrong_whistle;
         const c = simData.byCat[sit.cat] || (simData.byCat[sit.cat] = {c: 0, w: 0, h: 0});
@@ -63,7 +78,7 @@
         }
         if (helped) c.h++;
         G.decisions.push({sit: sitId, ok, helped: !!helped, warn: !!warn});
-        if (G.M) G.M.adaptConduct(ok);
+        if (G.M) G.M.adaptConduct(ok, sitId);
         saveSimData();
     }
 
@@ -301,11 +316,11 @@
     function simRefs(R, whistleT) {
         const M = G.M, out = [], dt = 0.05, rc = R.receiving;
         const m1 = MOVE['1'], m2 = MOVE['2'], stop = whistleT != null ? whistleT : R.endT;
-        let x1 = M.side[R.serving] * 0.4 * m1.max * 0.85, x2 = M.side[rc] * m2.max * 0.75;
+        let x1 = sideIn(R, R.serving) * 0.4 * m1.max * 0.85, x2 = sideIn(R, rc) * m2.max * 0.75;
         for (let t = 0; t <= (R.endT || 0) + 4; t += dt) {
             out.push({t, x1, x2});
-            const b = M.ballAt(R, t), bx = b ? b.x : M.side[R.serving];
-            const s2 = t < R.tHit + 0.3 ? M.side[rc] : -(Math.sign(bx) || 1);
+            const b = M.ballAt(R, t), bx = b ? b.x : sideIn(R, R.serving);
+            const s2 = t < R.tHit + 0.3 ? sideIn(R, rc) : -(Math.sign(bx) || 1);
             x1 += clamp((Math.sign(bx) || 0) * m1.max * 0.85 - x1, -m1.speed * dt, m1.speed * dt);
             // After the whistle the 2nd stays where he is until the players at the net have landed
             if (t < stop) x2 += clamp(s2 * m2.max * 0.75 - x2, -m2.speed * dt, m2.speed * dt);
@@ -357,13 +372,47 @@
         }));
         $('opt-libero-row').hidden = true;
         $('opt-allok-row').hidden = true;
-        ['opt-target', 'opt-freq', 'opt-fouls', 'opt-forms', 'opt-conduct', 'opt-score', 'opt-anim', 'opt-graphics'].forEach(id => $(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+        ['opt-target', 'opt-roster', 'opt-freq', 'opt-fouls', 'opt-forms', 'opt-conduct', 'opt-score', 'opt-anim', 'opt-graphics'].forEach(id => $(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
             $(id).querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
         })));
         $('btn-start').addEventListener('click', () => {
             const mode = grid.querySelector('.role-card.active').dataset.mode;
             startMatch(Object.assign({mode}, readOptions()));
         });
+        $('btn-signals').addEventListener('click', () => openSignals());
+        if (window.SimPrematch) {
+            SimPrematch.init({record: recordPre, whistle, refs, openModal, closeModal});
+            $('btn-protocol').addEventListener('click', () => SimPrematch.openProtocol());
+            $('btn-checks').addEventListener('click', () => SimPrematch.openChecks());
+        }
+        if (window.SimFormazioni) {
+            SimFormazioni.init({record: recordPre, whistle, refs, openModal, closeModal});
+            $('btn-fz-learn').addEventListener('click', () => SimFormazioni.openLearn(0));
+            $('btn-fz-train').addEventListener('click', () => SimFormazioni.openTrain());
+        }
+        $('signals-close').addEventListener('click', closeSignals);
+        $('signals-replay').addEventListener('click', () => showSignal(sigCur));
+        $('signals-prev').addEventListener('click', () => showSignal(sigCur - 1));
+        $('signals-next').addEventListener('click', () => showSignal(sigCur + 1));
+        $('signals-modal').addEventListener('click', e => {
+            if (e.target === $('signals-modal')) closeSignals();
+        });
+        // While the review is open, Esc and the arrows are its own (the game's keys check G.modal)
+        window.addEventListener('keydown', e => {
+            if ((G.modal === 'pm-modal' || G.modal === 'fz-modal') && e.key === 'Escape') {
+                if (G.modal === 'fz-modal') SimFormazioni.close(); else SimPrematch.close();
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                return;
+            }
+            if (G.modal !== 'signals-modal') return;
+            if (e.key === 'Escape') closeSignals();
+            else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') showSignal(sigCur + 1);
+            else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') showSignal(sigCur - 1);
+            else return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }, true);
         renderStats();
     }
 
@@ -386,12 +435,71 @@
         c.hidden = false;
     }
 
+    // ---------- Rotation scheme («Schema»): positions I-VI, roles and rotation P1-P6 (setter's position) ----------
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+    /** Italian role letters: P palleggiatore, O opposto, S schiacciatore (banda), C centrale, L Libero. */
+    const ROLE_LETTER = {S: 'P', O: 'O', OH: 'S', M: 'C', L: 'L'};
+
+    /** Rotation of a team as Pn: the position (1-6) of its setter in the rotation order. */
+    function rotationOf(T) {
+        const M = G.M, t = M.teams[T];
+        const k = t.lineup.findIndex(n => M.roleOf(T, n) === 'S');
+        return k >= 0 ? 'P' + (k + 1) : '—';
+    }
+
+    /** Label under a player on court while the scheme is open: rotation position and role. */
+    function tipLabel(T, n) {
+        const M = G.M, k = M.indexOf(T, n);
+        if (k < 0) return '';
+        return ROMAN[k] + ' · ' + (ROLE_LETTER[M.roleOf(T, n)] || 'S');
+    }
+
+    function renderTip() {
+        const M = G.M;
+        if (!M || $('tip-card').hidden) return;
+        const sv = M.serving, rc = E.other(sv);
+        $('tip-teams').innerHTML = ['A', 'B'].map(T => {
+            const t = M.teams[T];
+            // Seen from the team's own half, net at the top: IV III II / V VI I
+            const cell = k => {
+                const n = M.onCourt(T, k), r = M.roleOf(T, n), lib = t.libero.on === t.lineup[k];
+                return '<div class="tip-pos' + (r === 'S' ? ' setter' : '') + (lib ? ' lib' : '') + '"><small>' + ROMAN[k] + '</small><b>' + n + '</b><i>' +
+                    (ROLE_LETTER[r] || 'S') + (lib ? ' (per ' + t.lineup[k] + ')' : '') + '</i></div>';
+            };
+            return '<div class="tip-team" style="--team:' + TEAM_COLOR[T] + '"><div class="tip-team-head"><span>' + esc(t.def.label) + '</span><b>' + rotationOf(T) + '</b><small>' +
+                (T === sv ? 'al servizio' : 'in ricezione') + '</small></div><div class="tip-net">rete</div><div class="tip-court">' +
+                [3, 2, 1, 4, 5, 0].map(cell).join('') + '</div></div>';
+        }).join('');
+        $('tip-rules').innerHTML = '<b>P1–P6</b>: rotazione indicata dalla posizione del palleggiatore (P). Al colpo di servizio, nella ' + esc(E.TEAM_DEF[rc].label) +
+            ' (in ricezione) ogni difensore sta più lontano dalla rete del suo avanti (I–II, VI–III, V–IV) e in ogni linea vale l’ordine destra-centro-sinistra (II–III–IV, I–VI–V). ' +
+            'La squadra al servizio è libera di posizionarsi (sperimentazione 2026/27). Ruoli: P palleggiatore, O opposto, S schiacciatore, C centrale, L Libero. Con lo schema aperto le decisioni contano come aiutate.';
+    }
+
+    function toggleTip(force) {
+        const c = $('tip-card');
+        const show = force === undefined ? c.hidden : force;
+        c.hidden = !show;
+        G.tip = show;
+        $('btn-tip').classList.toggle('active', show);
+        // The explanation is open on large screens, closed on phones (it would cover the court)
+        if (show && !G.tipSeen) {
+            G.tipSeen = true;
+            $('tip-more').open = window.innerWidth > 640;
+        }
+        if (show) renderTip();
+        // Opened during a rally (or before the service): the decision counts as aided
+        if (show && G.M && (G.phase === 'prep' || G.phase === 'rally' || G.phase === 'decision')) G.helped = true;
+    }
+
     /** The options of the setup screen (all but the role). */
     function readOptions() {
         return {
-            target: parseInt($('opt-target').querySelector('.active').dataset.v, 10),
-            freq: parseFloat($('opt-freq').querySelector('.active').dataset.v),
-            fouls: parseFloat($('opt-fouls').querySelector('.active').dataset.v),
+            // "tb": decisive set (tie-break), to 15 with the change of courts at 8
+            target: $('opt-target').querySelector('.active').dataset.v === 'tb' ? 15 : parseInt($('opt-target').querySelector('.active').dataset.v, 10),
+            decisive: $('opt-target').querySelector('.active').dataset.v === 'tb',
+            roster: $('opt-roster').querySelector('.active').dataset.v,
+            freq: (v => v === 'auto' ? 'auto' : parseFloat(v))($('opt-freq').querySelector('.active').dataset.v),
+            fouls: (v => v === 'auto' ? 'auto' : parseFloat(v))($('opt-fouls').querySelector('.active').dataset.v),
             formations: $('opt-forms').querySelector('.active').dataset.v,
             conduct: (v => v === 'auto' ? 'auto' : parseFloat(v))($('opt-conduct').querySelector('.active').dataset.v),
             aids: $('opt-aids').checked,
@@ -410,7 +518,8 @@
     /** Puts the controls back to the values in use (when the settings are opened during the match). */
     function writeOptions(o) {
         const seg = (id, v) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === String(v)));
-        seg('opt-target', o.target);
+        seg('opt-target', o.decisive ? 'tb' : o.target);
+        seg('opt-roster', o.roster || 'full');
         seg('opt-freq', o.freq);
         seg('opt-fouls', o.fouls);
         seg('opt-forms', o.formations || 'easy');
@@ -439,10 +548,14 @@
         writeOptions(G.M.opts);
         $('opt-libero-row').hidden = G.M.opts.mode === '1';
         $('opt-allok-row').hidden = G.M.opts.mode !== '2';
-        // A set cannot be shortened below the points already played
+        // A set cannot be shortened below the points already played; a set does not become (or stop being) the
+        // decisive one while it is being played
         const top = Math.max(G.M.score.A, G.M.score.B);
         $('opt-target').querySelectorAll('button').forEach(b => {
-            b.disabled = parseInt(b.dataset.v, 10) <= top;
+            b.disabled = G.M.opts.decisive ? b.dataset.v !== 'tb' : b.dataset.v === 'tb' || parseInt(b.dataset.v, 10) <= top;
+        });
+        $('opt-roster').querySelectorAll('button').forEach(b => {
+            b.disabled = b.dataset.v !== (G.M.opts.roster || 'full');
         });
         $('opts-body').appendChild(box);
         openModal('opts-modal');
@@ -458,6 +571,9 @@
             updateScore();
         }
         $('opt-target').querySelectorAll('button').forEach(b => {
+            b.disabled = false;
+        });
+        $('opt-roster').querySelectorAll('button').forEach(b => {
             b.disabled = false;
         });
         if (optsHome) optsHome.parent.insertBefore(box, optsHome.next);
@@ -476,6 +592,8 @@
     // ======================================================================================
     function startMatch(opts) {
         G.M = new E.Match(opts);
+        G.autoQ = null;
+        G.perf = null;
         G.decisions = [];
         G.log = [];
         G.clock = 0;
@@ -500,7 +618,7 @@
         G.waitAllOk = false;
         $('btn-allok').hidden = true;
         $('badge-role').textContent = roleName(opts.mode);
-        $('sb-set').textContent = 'Set a ' + opts.target;
+        $('sb-set').textContent = setLabel(opts);
         if (!G.renderer) G.renderer = new SimRender.Renderer($('sim-canvas'));
         applyGraphics();
         G.renderer.resize();
@@ -537,7 +655,7 @@
             bySit[d.sit] = (bySit[d.sit] || 0) + 1;
         });
         const pct = n ? Math.round(ok / n * 100) : 0;
-        let html = '<h1>' + (early ? 'Partita interrotta' : 'Fine del set') + '</h1>' +
+        let html = '<h1>' + (early ? 'Partita interrotta' : M.opts.decisive ? 'Fine della gara' : 'Fine del set') + '</h1>' +
             '<p class="sim-lead">' + E.TEAM_DEF.A.label + ' ' + M.score.A + ' – ' + M.score.B + ' ' + E.TEAM_DEF.B.label + ' · ' + roleName(M.opts.mode) + '</p>' +
             '<div class="ss-totals" style="margin-top:16px">' +
             '<div class="ss-tile"><b>' + n + '</b><span>decisioni</span></div>' +
@@ -545,8 +663,11 @@
             '<div class="ss-tile"><b>' + pct + '%</b><span>precisione</span></div>' +
             '<div class="ss-tile"><b>' + G.decisions.filter(d => d.helped).length + '</b><span>con l’aiuto</span></div></div>';
         const lvl = v => v === 0 ? 'nessuna' : v < 0.7 ? 'bassa' : v < 1.3 ? 'media' : 'alta';
-        html += '<p class="form-hint" style="margin-top:10px">Fallosità dei giocatori: ' + lvl(M.foulLevel()) + ' · Condotta scorretta: ' +
-            (M.opts.conduct === 'auto' ? 'automatica, a fine set ' : '') + lvl(M.conductLevel()) + '.</p>';
+        const auto = k => M.opts[k] === 'auto' ? 'automatica, a fine set ' : '';
+        html += '<p class="form-hint" style="margin-top:10px">Fallosità dei giocatori: ' + auto('fouls') + lvl(M.foulLevel()) +
+            ' · Situazioni da regolamento: ' + auto('freq') + (M.freqLevel() < 0.38 ? 'poche' : M.freqLevel() < 0.55 ? 'normali' : 'tante') +
+            ' · Posizioni: ' + (M.opts.formations === 'auto' ? 'automatiche, a fine set ' : '') + (M.proForms() ? 'realistiche' : 'semplici') +
+            ' · Condotta scorretta: ' + auto('conduct') + lvl(M.conductLevel()) + '.</p>';
         if (wrong.length) {
             html += '<h2 class="sim-h2">Da ripassare</h2>';
             Object.keys(bySit).forEach(id => {
@@ -589,8 +710,30 @@
         });
     }
 
+    /** Scoreboard label of the set. */
+    const setLabel = o => (o.decisive ? 'Set decisivo' : 'Set a ' + o.target);
+    /** A team's side in a rally (as it was played: replays of rallies before the change of courts keep their sides). */
+    const sideIn = (R, T) => (R && R.side ? R.side : G.M.side)[T];
+
+    /**
+     * The scoreboard follows the court as you see it. Team A plays the 1st set on the scorer's left (x > 0), so from
+     * the 1st referee's chair (and from above, scorer at the top) it is on the right; from under the net, on the
+     * scorer's side, on the left. After the change of courts of the decisive set the sides swap.
+     */
+    function syncScoreboard() {
+        const M = G.M;
+        if (!M || !G.renderer) return;
+        const v = G.top ? 'top' : G.view;
+        const aRight = v === 'second' ? M.side.A < 0 : M.side.A > 0;
+        $('scoreboard').classList.toggle('sb-flip', aRight);
+        document.querySelector('.sb-holder').classList.toggle('sb-flip', aRight);
+    }
+
     function updateScore() {
         const M = G.M;
+        syncScoreboard();
+        if (G.tip) renderTip();
+        $('sb-set').textContent = setLabel(M.opts);
         $('sb-score-a').textContent = M.score.A;
         $('sb-score-b').textContent = M.score.B;
         $('sb-serve-a').classList.toggle('on', M.serving === 'A');
@@ -615,10 +758,29 @@
     // ======================================================================================
     /** Level of detail of the drawing (option «Grafica»), for the game and for the replays. */
     function applyGraphics() {
-        const q = (G.M && G.M.opts.graphics) || 'high';
+        const set = (G.M && G.M.opts.graphics) || 'high';
+        const q = set === 'auto' ? (G.autoQ || 'high') : set;
         [G.renderer, RP.renderer].forEach(r => {
             if (r) r.setQuality(q);
         });
+    }
+
+    /**
+     * Graphics "auto": starts detailed and lowers the level of detail when the device cannot keep a smooth picture
+     * (average frame time above about 34 ms, i.e. under 30 frames per second, for a few seconds). It never goes up
+     * again by itself during the match, so the picture does not keep changing.
+     */
+    function autoQuality(dt) {
+        if (!G.M || G.M.opts.graphics !== 'auto' || G.paused || G.modal || document.hidden) return;
+        const P = G.perf || (G.perf = {ema: 0.016, t0: performance.now()});
+        P.ema = P.ema * 0.94 + Math.min(0.25, dt) * 0.06;
+        if (performance.now() - P.t0 < 4000) return;
+        P.t0 = performance.now();
+        if (P.ema > 0.034 && (G.autoQ || 'high') !== 'low') {
+            G.autoQ = (G.autoQ || 'high') === 'high' ? 'medium' : 'low';
+            P.ema = 0.02;
+            applyGraphics();
+        }
     }
 
     /** Speed of the players' animations between rallies (option «Velocità delle animazioni»): durations are divided by it. */
@@ -630,6 +792,7 @@
         const v = G.top ? 'top' : G.view;
         G.renderer.setView(v);
         $('btn-view').classList.toggle('active', G.top);
+        syncScoreboard();
         $('btn-view-label').textContent = G.top ? (G.view === 'second' ? 'Sotto rete' : 'Seggiolone') : 'Dall’alto';
     }
 
@@ -673,10 +836,12 @@
 
     const LOG_KIND = {
         rally: 'Azione',
+        courts: 'Cambio dei campi',
         timeout: 'Tempo di riposo',
         sub: 'Sostituzione',
         libero: 'Rimpiazzo del Libero',
-        conduct: 'Condotta'
+        conduct: 'Condotta',
+        case: 'Infortunio e Libero'
     };
 
     function logEntry(x) {
@@ -765,10 +930,109 @@
         if (G.trace.length > 40) G.trace.shift();
     }
 
+    /**
+     * End of the set (Indicazioni tecniche 4.1): the 1st referee whistles and makes the end-of-set signal, then
+     * with a second whistle authorises the change of courts. The summary opens afterwards.
+     */
+    function endOfSet() {
+        if (G.phase === 'setend' || G.phase === 'over') return;
+        G.phase = 'setend';
+        G.queue = [];
+        const M = G.M;
+        if (M.opts.decisive) return endOfMatch();
+        const steps = [
+            {pose: 'whistle', whistle: true, caption: 'Fischio di fine set', dur: 1.0},
+            {pose: 'cross', caption: 'Fine del set: avambracci incrociati sul petto, mani aperte', dur: 2.2},
+            {pose: 'rest', caption: '', dur: 0.5},
+            {pose: 'whistle', whistle: true, caption: 'Secondo fischio: autorizza il cambio dei campi', dur: 0.9},
+            {
+                pose: 'courts',
+                motion: 'courts',
+                once: true,
+                caption: 'Cambio dei campi: avambracci davanti al petto e dietro la schiena, ruotati attorno al corpo a pugni chiusi',
+                dur: 3.0
+            },
+            {pose: 'rest', caption: 'Posizione di riposo', dur: 0.5},
+        ];
+        whistle();
+        banner('Fine del set', E.TEAM_DEF.A.label + ' ' + M.score.A + ' – ' + M.score.B + ' ' + E.TEAM_DEF.B.label +
+            '. Il 1° arbitro fischia, segnala la fine del set e poi autorizza il cambio dei campi (il 2° arbitro non ripete i gesti).', 0);
+        miniSignal({role: '1', steps}, M.opts.mode === '1' || M.opts.mode === 'solo' ? '1° arbitro (tu)' : '1° arbitro');
+        later(whistle, 3700);
+        const total = steps.reduce((a, x) => a + x.dur, 0);
+        later(() => {
+            hideBanner();
+            endMatch(false);
+        }, total * 1000 + 500);
+    }
+
+    /**
+     * End of the decisive set, which is the end of the match (Indicazioni tecniche 4.1): the 1st referee whistles and
+     * makes the end-of-set (match) signal; there is no change of courts to authorise.
+     */
+    function endOfMatch() {
+        const M = G.M;
+        const steps = [
+            {pose: 'whistle', whistle: true, caption: 'Fischio di fine gara', dur: 1.0},
+            {pose: 'cross', caption: 'Fine della gara: avambracci incrociati sul petto, mani aperte', dur: 2.4},
+            {pose: 'rest', caption: 'Posizione di riposo', dur: 0.6},
+        ];
+        whistle();
+        banner('Fine della gara', E.TEAM_DEF.A.label + ' ' + M.score.A + ' – ' + M.score.B + ' ' + E.TEAM_DEF.B.label +
+            '. Il 1° arbitro fischia e segnala la fine della gara; nessun cambio dei campi. Il 2° arbitro non ripete il gesto.', 0);
+        miniSignal({role: '1', steps}, M.opts.mode === '1' || M.opts.mode === 'solo' ? '1° arbitro (tu)' : '1° arbitro');
+        const total = steps.reduce((a, x) => a + x.dur, 0);
+        later(() => {
+            hideBanner();
+            endMatch(false);
+        }, total * 1000 + 500);
+    }
+
+    /**
+     * Decisive set (Rule 18.2.2, Indicazioni tecniche 4.1): when the leading team reaches 8 points the 1st referee
+     * whistles and authorises the change of courts with the official signal (the 2nd repeats nothing); the teams
+     * change courts without delay, keeping their positions. Then the break goes on.
+     */
+    function changeCourts(then) {
+        const M = G.M;
+        G.phase = 'courts';
+        G.queue = [];
+        const lead = M.score.A > M.score.B ? 'A' : 'B';
+        const before = M.score.A + '–' + M.score.B;
+        const steps = [
+            {pose: 'whistle', whistle: true, caption: 'Fischio: la ' + E.TEAM_DEF[lead].label + ' ha raggiunto 8 punti', dur: 1.0},
+            {
+                pose: 'courts',
+                motion: 'courts',
+                once: true,
+                caption: 'Cambio dei campi: avambracci davanti al petto e dietro la schiena, ruotati attorno al corpo a pugni chiusi',
+                dur: 3.0
+            },
+            {pose: 'rest', caption: 'Posizione di riposo', dur: 0.5},
+        ];
+        whistle();
+        banner('Cambio dei campi', 'Set decisivo: la ' + E.TEAM_DEF[lead].label + ' ha raggiunto 8 punti. Il 1° arbitro fischia e autorizza il cambio dei campi; ' +
+            'le squadre cambiano campo senza indugio e mantengono le stesse posizioni.', 0);
+        miniSignal({role: '1', steps}, M.opts.mode === '1' || M.opts.mode === 'solo' ? '1° arbitro (tu)' : '1° arbitro');
+        // The players walk round the net posts to the other half (team A round one post, team B round the other)
+        const sw = M.changeCourts();
+        G.courtSwap = Object.assign(sw, {t0: G.clock || 0, dur: 3.6 / animK()});
+        G.lastCall = {by: '1° arbitro', user: false};
+        logEntry({kind: 'courts', before, outcome: 'Set decisivo, 8 punti: cambio dei campi, stesse posizioni', replay: null});
+        updateScore();
+        const total = steps.reduce((a, x) => a + x.dur, 0);
+        later(() => {
+            G.courtSwap = null;
+            hideBanner();
+            then();
+        }, Math.max(total, G.courtSwap.dur) * 1000 + 400);
+    }
+
     function startBreak(first) {
         trace('startBreak');
         const M = G.M;
-        if (M.over) return endMatch(false);
+        if (M.over) return endOfSet();
+        if (M.needsCourtChange()) return changeCourts(() => startBreak(first));
         G.phase = 'break';
         G.queue = first ? M.betweenEvents().filter(e => e.kind === 'libero') : M.betweenEvents();
         G.event = null;
@@ -779,7 +1043,7 @@
         trace('nextEvent q' + G.queue.length);
         const M = G.M;
         G.subAnim = null;
-        if (M.over) return endMatch(false);
+        if (M.over) return endOfSet();
         if (!G.queue.length) return startPrep();
         const e = G.queue.shift();
         if (!M.stillValid(e)) return nextEvent();
@@ -815,7 +1079,7 @@
                 }
             }, 7000);
         } else if (e.user) {
-            hint('Decidi sulla richiesta');
+            hint(e.kind === 'case' ? e.title + ': decidi' : 'Decidi sulla richiesta');
             later(() => openEventDecision(e), e.kind === 'libero' ? 700 : 500);
         } else {
             // Handled by the automatic referee
@@ -846,6 +1110,16 @@
     /** A request or misconduct handled by the automatic referee: motivated, with the official signal. */
     function aiHandleEvent(e) {
         const M = G.M, mode = M.opts.mode;
+        if (e.kind === 'case') {
+            const who = e.comp === '1' ? '1° arbitro' : '2° arbitro';
+            const txt = e.title + ' (' + E.TEAM_DEF[e.team].label + '): ' + e.options[e.expected] + '.';
+            G.lastCall = {by: who, user: false, right: txt, happened: e.text};
+            banner(who, txt, 3200);
+            const sig = caseSignal(e, e.expected);
+            if (sig.steps.length) miniSignal(sig, who);
+            finishEvent(e, 2600);
+            return;
+        }
         const exp = e.expected || (e.regular ? 'authorize' : null);
         const who = e.comp === '1' ? '1° arbitro' : '2° arbitro';
         // With you as 1st referee: the 2nd rejects the request, then the delay sanction is yours
@@ -1015,6 +1289,12 @@
             const show = () => banner('Punto', 'Punto e servizio alla ' + E.TEAM_DEF[res.point].label + '.', 2200);
             if (e.kind === 'conduct' && G.approach) later(show, Math.round((G.approach.walk + G.approach.hold) * 1000)); else show();
         }
+        if (e.kind === 'case' && res.text) {
+            banner(e.title, res.text, 3400);
+            delay = Math.max(delay || 0, 2400);
+            if (res.sub) G.needAllOk = true;
+            if (!$('sheet').hidden) renderSheet();
+        }
         if (res.followUp && res.followUp.length) G.queue.unshift(...res.followUp);
         G.event = null;
         later(() => {
@@ -1068,7 +1348,7 @@
     function startHuddle() {
         const M = G.M, from = {}, to = {};
         ['A', 'B'].forEach(T => {
-            const b = BENCH[T], cx = (b.x0 + b.x1) / 2 + M.side[T] * -0.2;
+            const b = benchOf(T), cx = (b.x0 + b.x1) / 2 + M.side[T] * -0.2;
             const on = [0, 1, 2, 3, 4, 5].map(k => M.onCourt(T, k));
             on.forEach((n, i) => {
                 const key = T + n, a = (i / on.length) * Math.PI * 2;
@@ -1098,6 +1378,7 @@
 
     function openEventDecision(e) {
         if (G.phase !== 'break') return;
+        if (e.kind === 'case') return openCaseDecision(e);
         const asSecond = G.M.opts.mode === '2' && e.kind !== 'conduct';
         const opts = asSecond ? (e.kind === 'libero' ? {
                 authorize: 'Regolare: lascia proseguire',
@@ -1126,6 +1407,84 @@
         $('dec-help').addEventListener('click', () => openHelp());
         $('dec-sheet').addEventListener('click', () => toggleSheet(true));
         openModal('decision-modal');
+    }
+
+    /** Injuries and Libero re-designation: a choice among the options of the case. */
+    function openCaseDecision(e) {
+        $('decision-title').textContent = e.title;
+        $('decision-sub').textContent = '';
+        let html = '<div class="dec-event">' + esc(e.text) + '</div><div class="dec-grid" style="margin-top:12px">';
+        Object.keys(e.options).forEach(k => {
+            html += '<button class="dec-btn" data-k="' + k + '">' + esc(e.options[k]) + '</button>';
+        });
+        html += '</div><div class="dec-back"><button class="btn btn-ghost btn-sm" id="dec-help">Aiuto</button> <button class="btn btn-ghost btn-sm" id="dec-sheet">Apri il referto</button> <button class="btn btn-ghost btn-sm" id="dec-log">Cronologia</button></div>';
+        $('decision-body').innerHTML = html;
+        bindDecLog();
+        $('decision-body').querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => {
+            closeModal('decision-modal');
+            evaluateCase(e, b.dataset.k);
+        }));
+        $('dec-help').addEventListener('click', () => openHelp());
+        $('dec-sheet').addEventListener('click', () => toggleSheet(true));
+        openModal('decision-modal');
+    }
+
+    /** The official signals of a case: the substitution (also exceptional) is whistled and signalled by the 2nd referee. */
+    function caseSignal(e, k) {
+        const W = c => ({pose: 'whistle', whistle: true, caption: c || 'Fischio', dur: 1.0});
+        const role = R2();
+        if (e.type === 'injury' && (k === 'regular' || k === 'exceptional')) return {
+            role, steps: [W('Fischio'), {
+                pose: 'sub', motion: 'roll', once: true,
+                caption: (k === 'exceptional' ? 'Sostituzione eccezionale' : 'Sostituzione') + ': pugni chiusi, gli avambracci fanno un giro completo uno intorno all’altro',
+                dur: 2.0
+            }], note: 'Ogni infortunio va registrato nelle Osservazioni del referto, con set, punteggio e orario (Casistica 15.18).'
+        };
+        if (e.type === 'injury' && k === 'recovery') return {
+            role, steps: [], note: 'Il tempo di recupero non ha un gesto ufficiale: il 2° arbitro lo concede e ne controlla la durata (3 minuti, una sola volta per lo stesso giocatore nella gara).'
+        };
+        if (e.type === 'injury' && k === 'incomplete') return {
+            role: '1', steps: [W('Il 1° arbitro fischia')], note: 'La squadra incompleta perde il set: agli avversari vanno i punti che mancano per vincerlo, la squadra incompleta conserva i suoi (Regole di gioco 6.4.3).'
+        };
+        if (e.type === 'libero_injured' && k === 'back') return {
+            role, steps: [], note: 'Il rimpiazzo del Libero infortunato non si autorizza con il fischio: il giocatore rimpiazzato rientra direttamente (anche senza azione completata, Casistica 19.12).'
+        };
+        if (e.type === 'injury' && k === 'libero_in') return {
+            role, steps: [], note: 'Il Libero entra con un normale rimpiazzo (senza fischio). Quando arriva in zona d’attacco deve rientrare l’infortunato, se si è ripreso; altrimenti la squadra è subito incompleta (Casistica 19.8).'
+        };
+        if (e.type === 'injured_back') return {
+            role: k === 'incomplete' ? '1' : role, steps: k === 'incomplete' ? [{pose: 'whistle', whistle: true, caption: 'Il 1° arbitro fischia', dur: 1.0}] : [],
+            note: k === 'incomplete' ? 'La squadra che non può schierare sei giocatori è incompleta e perde il set (Regole di gioco 6.4.3).' : 'Rimpiazzo del Libero: rientra il giocatore che aveva rimpiazzato (Casistica 19.8).'
+        };
+        if (e.type === 'libero2_in') return {
+            role, steps: [], note: k === 'authorize' ? 'Con due Libero a referto, il secondo Libero può rimpiazzare direttamente il Libero divenuto inabile; da quel momento la squadra gioca con un solo Libero (Regole di gioco 19.4.3).' : null
+        };
+        if (e.type === 'libero2_switch') return {
+            role, steps: [], note: 'Con due Libero a referto, se uno diventa inabile la squadra gioca con l’altro: la ridesignazione è consentita solo se anche il Libero rimanente diventa inabile (Regole di gioco 19.4.3.1, Casistica 19.14).'
+        };
+        if (e.type === 'redesign') return {
+            role, steps: [], note: k === 'authorize'
+                ? 'Il numero del nuovo Libero va registrato nelle Osservazioni del referto (Regole di gioco 19.4.2.6); il nuovo Libero deve indossare la maglia da Libero.'
+                : 'Il 2° arbitro comunica all’allenatore che la ridesignazione non è consentita, spiegandone il motivo.'
+        };
+        return {role, steps: []};
+    }
+
+    function evaluateCase(e, choice) {
+        trace('evaluateCase ' + e.type);
+        const ok = choice === e.expected;
+        record(e.sit, ok, e.helped);
+        showFeedback({
+            ok, sitId: e.sit,
+            quiet: false,
+            happened: e.text,
+            yours: e.options[choice],
+            right: e.options[e.expected],
+            note: null,
+            context: e.text,
+            signal: caseSignal(e, e.expected),
+            yourSignal: caseSignal(e, choice),
+        }, () => finishEvent(e, 400));
     }
 
     function evaluateEvent(e, choice, target) {
@@ -1190,7 +1549,7 @@
         G.collabUsed = false;
         G.firstMisses = undefined;
         $('collab-panel').hidden = true;
-        G.helped = false;
+        G.helped = !!G.tip;
         G.deadAt = null;
         G.netShake = null;
         G.authorized = false;
@@ -1258,6 +1617,7 @@
         // most 50 ms: on a slow device the frames are fewer but the game keeps its real pace
         let left = Math.min(0.25, (now - (G.lastFrame || now)) / 1000);
         G.lastFrame = now;
+        autoQuality(left);
         const canCollab = G.M && G.M.opts.mode === '2' && G.phase === 'rally' && !G.whistled;
         $('btn-collab').hidden = !canCollab;
         // The collaboration panel belongs to the rally: it closes as soon as the rally is over
@@ -1512,6 +1872,28 @@
         if (r.kind === 'regular') txt += ' Sostituzione regolamentare: entra il n. ' + r.inn + '.';
         if (r.kind === 'exceptional') txt += ' Non è possibile una sostituzione regolamentare: sostituzione eccezionale con il n. ' + r.inn + '.';
         if (r.kind === 'libero') txt += ' Rientra il n. ' + r.inn + ', che il Libero stava rimpiazzando; il Libero non può più giocare.';
+        if (r.kind === 'libero2') txt += ' La squadra ha due Libero: il secondo Libero, n. ' + r.inn + ', entra direttamente al suo posto (Regole di gioco 19.5).';
+        if (r.kind === 'libero2bench') txt += ' La squadra ha due Libero: da ora gioca con il n. ' + r.inn + '.';
+        if ((r.kind === 'libero2' || r.kind === 'libero2bench') && Math.random() < 0.4) {
+            const t = M.teams[T], fresh = t.reserves.filter(n => !t.lineup.includes(n) && !t.out[n] && !t.injured[n]);
+            if (fresh.length) {
+                const c = {
+                    kind: 'case', type: 'libero2_switch', team: T, comp: '2', title: 'Squadra con due Libero', keep: true, who,
+                    options: {authorize: 'Autorizza la ridesignazione', reject: 'Respingi: non è consentita'},
+                    sit: 'libero2_no_redesign', expected: 'reject', cand: fresh[0],
+                    text: 'Dopo l’espulsione del Libero n. ' + who + ', l’allenatore della ' + d.label + ' chiede di ridesignare come Libero il n. ' + fresh[0] + ', che è in panchina, per avere di nuovo due Libero; in campo c’è già il secondo Libero n. ' + r.inn + '.',
+                };
+                c.user = M.userDecides(c.comp);
+                G.queue.unshift(c);
+            }
+        }
+        if (who === M.teams[T].libero.num && (r.kind === 'libero' || r.kind === 'bench')) {
+            const c = M.redesignCase(T, 'expelled');
+            if (c) {
+                c.user = M.userDecides(c.comp);
+                G.queue.unshift(c);
+            }
+        }
         if (r.kind === 'incomplete') txt += ' Nessuna sostituzione possibile: la ' + d.label + ' è incompleta e perde il set.';
         banner(outFor === 'match' ? 'Squalifica' : 'Espulsione', txt, 3200);
         G.lastSubLog = txt;
@@ -1851,7 +2233,7 @@
      */
     function applied(exp, dec) {
         if (!G.M.opts.scoreMine || !dec) return exp;
-        if (dec.key === 'no_fault' || dec.key === 'double_fault' || dec.key === 'serve_early') return {
+        if (E.REPLAY_KEYS.includes(dec.key)) return {
             key: dec.key,
             point: null
         };
@@ -2091,7 +2473,7 @@
             const n = R.natural;
             if (R.trap) note = R.trap.text + ' Bene non aver fischiato.';
             if (n.noWhistle) note = (note ? note + ' ' : '') + 'Con la sperimentazione 2026/27 su un servizio senza tocchi non si fischia: basta la segnaletica (Normative federali 4.7).';
-            sitId = n.key === 'touched_out' ? 'touched_out' : n.borderline ? 'no_fault_close' : n.key === 'serve_net' ? 'serve_net' : exp.key === 'in' ? 'rally_in' : 'rally_out';
+            sitId = n.board ? 'backboard' : n.key === 'touched_out' ? 'touched_out' : n.borderline ? 'no_fault_close' : n.key === 'serve_net' ? 'serve_net' : exp.key === 'in' ? 'rally_in' : 'rally_out';
             happened = naturalText(n);
         }
         // A whistle without a fault is always an error, even when it is then handled correctly (rally replayed)
@@ -2118,7 +2500,7 @@
             yours: E.DECISIONS[dec.key].label + (dec.point ? ' · punto alla ' + E.TEAM_DEF[dec.point].label : ''),
             right: decisionLabel(exp),
             context: happened,
-            quiet: ok && !tr.fault && !tr.wrongWhistle && !R.trap && !(R.natural && R.natural.borderline) && sitId !== 'touched_out',
+            quiet: ok && !tr.fault && !tr.wrongWhistle && !R.trap && !(R.natural && R.natural.borderline) && sitId !== 'touched_out' && sitId !== 'backboard',
             signal: rallySignal(exp, tr.fault ? tr.fault.comp : null, !tr.fault && !tr.wrongWhistle && R.natural && R.natural.noWhistle),
             // The signal for the decision the user took (shown even when it is wrong)
             yourSignal: rallySignal(dec, null, !whistleT && (dec.key === 'in' || dec.key === 'out') && R.natural && R.natural.noWhistle, M.opts.mode === '2' ? '2' : null),
@@ -2128,6 +2510,9 @@
 
     function naturalText(n) {
         const T = k => E.TEAM_DEF[k].label;
+        if (n.board) return n.over
+            ? 'La ricezione della ' + T(n.team) + ' passa la rete e colpisce il tabellone del canestro dietro il campo avversario, fuori dal terreno di gioco: l’ultimo tocco è della squadra schierata dall’altro lato della rete.'
+            : 'La ricezione della ' + T(n.team) + ' vola dietro il proprio campo e colpisce il tabellone del canestro, fuori dal terreno di gioco: l’ultimo tocco è della squadra schierata da quel lato della rete.';
         if (n.key === 'touched_out') return 'La palla d’attacco tocca le mani del muro della ' + T(n.team) + ' ed esce.';
         if (n.key === 'serve_net') return 'Il servizio della ' + T(n.team) + ' non supera la rete.';
         if (n.key === 'in') {
@@ -2152,11 +2537,19 @@
             if (p) M.pos[k] = {x: p.x, y: p.y};
         });
         const before = M.score.A + '–' + M.score.B;
-        const replay = exp.key === 'serve_early' || exp.key === 'no_fault' || exp.key === 'double_fault';
+        const replay = E.REPLAY_KEYS.includes(exp.key);
         if (replay) {
-            banner('Si ripete', exp.key === 'serve_early' ? 'Il servizio è annullato e va ripetuto.' : 'L’azione va rigiocata.', 2000);
+            banner('Si ripete', exp.key === 'serve_early' ? 'Il servizio è annullato e va ripetuto.'
+                : exp.key === 'injury' ? 'Entra l’assistenza medica; poi l’azione va rigiocata.'
+                    : exp.key === 'interference' ? 'Interferenza esterna: il pallone viene allontanato e l’azione va rigiocata.'
+                        : 'L’azione va rigiocata.', 2400);
         } else {
             M.applyRally(exp);
+        }
+        // A player injured during the rally: after the medical assistance, his substitution (between the rallies)
+        if (R.injury) {
+            const c = M.injuryCase(R.injury.team, R.injury.num);
+            if (c) M.pendingCases.push(c);
         }
         const f0 = R.faults[0];
         // When you are the 2nd referee and you whistled, the 1st then shows the team to serve. (The 2nd repeats the
@@ -2197,10 +2590,13 @@
     // Official signals (Rule 22.2.3, Indicazioni tecniche 4.3)
     // ======================================================================================
     const FAULT_SIGNAL = {
-        in: {pose: 'in', name: 'Palla dentro: braccio teso verso il campo, palmo aperto'},
+        in: {
+            pose: 'in',
+            name: 'Palla dentro: braccio e dita tesi verso il suolo, verso il centro del campo, palmo aperto e senza ruotare il polso'
+        },
         out: {
             pose: 'out',
-            name: 'Palla fuori: braccia piegate a 90°, avambracci verticali, palmi verso il campo, dita unite'
+            name: 'Palla fuori: avambracci alzati verticalmente, mani aperte, palmi verso di sé'
         },
         touched_out: {
             pose: 'touched',
@@ -2214,12 +2610,15 @@
         serve_8s: {pose: 'eight', name: 'Ritardo al servizio: otto dita divaricate'},
         serve_net: {
             pose: 'net',
-            name: 'Palla di servizio che non supera la rete: braccio teso dritto verso il segnapunti all’altezza della spalla, mano aperta in prosecuzione del braccio'
+            name: 'Palla di servizio che non supera la rete: indica il lato interessato della rete con la mano corrispondente (braccio teso verso il segnapunti all’altezza della spalla), senza toccare la rete'
         },
         pos_fault: {
             pose: 'position',
             motion: 'circle',
-            name: 'Fallo di posizione: indice rivolto verso il pavimento, con un movimento circolare'
+            name: 'Fallo di posizione: indice rivolto verso il pavimento, con un movimento circolare',
+            // Indicazioni tecniche 4.3.8: then the two players at fault are pointed out
+            after: [{pose: 'indicate', caption: 'Indica il primo dei due atleti in fallo', dur: 1.1},
+                {pose: 'indicate2', caption: 'Indica il secondo atleta in fallo', dur: 1.1}]
         },
         four_hits: {pose: 'four', name: 'Quattro tocchi: quattro dita divaricate'},
         catch: {
@@ -2230,7 +2629,7 @@
         double_contact: {pose: 'double', name: 'Doppio tocco: due dita divaricate'},
         net_touch: {
             pose: 'net',
-            name: 'Tocco della rete: braccio teso dritto verso il segnapunti all’altezza della spalla, mano aperta in prosecuzione del braccio'
+            name: 'Tocco della rete: indica il lato interessato della rete con la mano corrispondente (braccio teso verso il segnapunti all’altezza della spalla), senza toccare la rete'
         },
         centre_line: {pose: 'line', name: 'Invasione: indica la linea centrale, senza oscillare il braccio'},
         back_attack: {
@@ -2246,7 +2645,9 @@
         libero_set: {
             pose: 'attack',
             motion: 'spike',
-            name: 'Attacco irregolare (su palleggio del Libero), poi indica il Libero'
+            name: 'Attacco irregolare (su palleggio del Libero nella sua zona d’attacco): movimento dall’alto verso il basso con l’avambraccio, mano aperta',
+            // Indicazioni tecniche 4.3.22: then the Libero who set the ball is pointed out
+            after: [{pose: 'indicate', caption: 'Indica con la mano il Libero che ha eseguito il palleggio', dur: 1.3}]
         },
         attack_serve: {
             pose: 'attack',
@@ -2258,7 +2659,24 @@
             name: 'Invasione aerea: avambraccio orizzontale davanti al petto, palmo verso il basso'
         },
         under_net: {pose: 'line', name: 'Palla nello spazio inferiore: indica lo spazio sotto la rete'},
-        antenna: {pose: 'out', name: 'Palla sull’antenna: segnale di palla fuori'},
+        serve_toss: {
+            pose: 'toss',
+            motion: 'raise',
+            name: 'Palla non lanciata o lasciata al servizio: alza il braccio teso, palmo della mano verso l’alto',
+            after: [{pose: 'indicate', caption: 'Indica con il palmo della mano aperta il giocatore al servizio', dur: 1.2}]
+        },
+        screening: {
+            pose: 'blockFault',
+            name: 'Velo: braccia alzate in verticale, palmi in avanti',
+            // Individual screening: the one player; collective screening: the players of the group (IT 4.3.9)
+            after: [{
+                pose: 'indicate', dur: 1.3,
+                caption: R => R && R.screen && R.screen.nums.length === 1
+                    ? 'Velo individuale: indica con la mano il giocatore che l’ha commesso (n. ' + R.screen.nums[0] + ')'
+                    : 'Velo collettivo: indica con la mano i giocatori del gruppo' + (R && R.screen ? ' (n. ' + R.screen.nums.join(', ') + ')' : '')
+            }]
+        },
+        antenna: {pose: 'out', name: 'Palla sull’antenna: segnale di palla fuori, senza indicare l’antenna'},
         block_serve: {
             pose: 'blockFault',
             name: 'Fallo di muro (muro sul servizio): entrambe le braccia alzate in verticale, palmi in avanti'
@@ -2309,6 +2727,30 @@
                 ...SimGestures.authorizeSteps(handFor(M.serving, '1'), 'Nuova autorizzazione: '),
             ]
         };
+        if (exp.key === 'injury' || exp.key === 'interference') {
+            const inj = exp.key === 'injury';
+            const R = G.R;
+            const role = roleOverride || (M.opts.mode === '2' && G.whistleT != null ? '2' : '1');
+            const what = inj ? 'Infortunio: gioco interrotto subito, entra l’assistenza medica' : 'Interferenza esterna: gioco interrotto';
+            if (role === '2') {
+                const T = inj && R && R.injury ? R.injury.team : M.serving === 'A' ? 'B' : 'A';
+                return {
+                    role: '2', steps: [
+                        {pose: 'whistle', whistle: true, caption: 'Fischio: ' + what, dur: 1.1},
+                        {pose: 'rest', caption: inj ? 'Si porta dal lato dell’infortunato' : 'Si porta dal lato della squadra che sarà in ricezione', dur: 0.9, moveTo: sideOfTeam2(T)},
+                        {pose: 'doubleFault', caption: 'Azione da rigiocare: pollici alzati verticalmente', dur: 1.8},
+                        {pose: 'rest', caption: 'Attende che il 1° arbitro indichi la squadra al servizio', dur: 1.2},
+                    ], note: 'Il 1° arbitro, dopo il fischio e la segnalazione del 2°, indica la squadra che deve servire di nuovo (Indicazioni tecniche 4.3.25).'
+                };
+            }
+            return {
+                role: '1', steps: [
+                    {pose: 'whistle', whistle: true, caption: 'Fischio: ' + what, dur: 1.1},
+                    {pose: 'doubleFault', caption: 'Azione da rigiocare: pollici alzati verticalmente', dur: 1.8},
+                    {pose: 'serve', side: handFor(M.serving, '1'), caption: 'Servizio alla squadra che aveva servito', dur: 1.6},
+                ], note: inj ? 'Durante l’azione l’arbitro interrompe subito il gioco per un incidente grave; l’azione si rigioca (Regole di gioco 17.1.1).' : 'Un’interferenza esterna interrompe l’azione, che si rigioca (Regole di gioco 17.2).'
+            };
+        }
         if (exp.key === 'double_fault') return {
             role: '1', steps: [
                 {pose: 'whistle', whistle: true, caption: 'Fischio di fine azione', dur: 1.1},
@@ -2345,6 +2787,7 @@
                 caption: sig.name,
                 dur: 2.2
             });
+            (sig.after || []).forEach(x => steps.push(Object.assign({side: handFor(faultTeam, '1')}, x, {caption: typeof x.caption === 'function' ? x.caption(G.R) : x.caption})));
         } else {
             steps.push({
                 pose: 'rest',
@@ -2359,6 +2802,7 @@
                 caption: sig.name,
                 dur: 2.2
             });
+            (sig.after || []).forEach(x => steps.push(Object.assign({side: handFor(faultTeam, '2')}, x, {caption: typeof x.caption === 'function' ? x.caption(G.R) : x.caption})));
             steps.push({pose: 'rest', caption: 'Attende che il 1° arbitro assegni il servizio', dur: 1.2});
             steps.push({
                 pose: 'serve',
@@ -2448,6 +2892,14 @@
                 once: true,
                 caption: 'Sostituzione: pugni chiusi, gli avambracci fanno un giro completo uno intorno all’altro',
                 dur: 2.0
+            }, {
+                pose: 'rest',
+                caption: 'Guarda il segnapunti: se non rileva irregolarità, attende l’inizio della trascrizione',
+                dur: 0.9
+            }, {
+                pose: 'cross',
+                caption: 'Autorizza lo scambio tra i giocatori: avambracci incrociati di fronte al petto, palmi aperti (non serve con il tablet)',
+                dur: 1.8
             }]
         };
         if (exp === 'reject_improper') return {
@@ -2805,6 +3257,8 @@
             keys: a.keys || {},
             moves: a.moves || {},
             holdUntil: a.holdUntil || null,
+            extra: a.extra || null,
+            injury: a.injury || null,
             slow: []
         };
         const fault = (a.faults || [])[0] || null;
@@ -3018,6 +3472,8 @@
                 keys: R.keys,
                 moves: R.moves,
                 holdUntil: R.holdUntil || null,
+                extra: R.extra || null,
+                injury: R.injury || null,
             };
         } else if (G.event) {
             const e = G.event;
@@ -3082,9 +3538,80 @@
         } else if (G.R) {
             html += '<div class="fb-section"><h5>In questo momento</h5><p>Nulla di particolare: segui l’azione e fischia solo se sei certo di un fallo.</p></div>';
         }
-        html += '<p class="form-hint" style="margin-top:12px">Le decisioni prese dopo aver aperto l’aiuto vengono contate a parte nelle statistiche.</p>';
+        html += '<p class="form-hint" style="margin-top:12px">Le decisioni prese dopo aver aperto l’aiuto vengono contate a parte nelle statistiche.</p>' +
+            '<p style="margin-top:10px"><button class="btn btn-ghost btn-sm" id="help-signals" type="button">Ripassa la segnaletica ufficiale</button></p>';
         $('help-body').innerHTML = html;
+        $('help-signals').addEventListener('click', () => openSignals());
         openModal('help-modal');
+    }
+
+    // ======================================================================================
+    // Official signals: every signal of the referees, animated (Regole di gioco fig. 11, Indicazioni tecniche)
+    // ======================================================================================
+    let sigCur = 0, sigTimer = null;
+
+    function openSignals(id) {
+        const list = SimGestures.SIGNALS, box = $('signals-list');
+        if (!box.childElementCount) {
+            let html = '', group = null;
+            list.forEach((sg, i) => {
+                const g = sg.group || 'rg';
+                if (g !== group) {
+                    group = g;
+                    html += '<h5 class="sig-group">' + (g === 'it' ? 'Indicazioni tecniche' : 'Regole di gioco · figura 11') + '</h5>';
+                }
+                html += '<button type="button" class="sig-item" role="option" aria-selected="false" data-i="' + i + '"><span class="sig-item-n">' +
+                    esc(g === 'it' ? sg.n.replace(/^IT /, '') : sg.n) + '</span><span>' + esc(sg.title) + '</span></button>';
+            });
+            box.innerHTML = html;
+            box.querySelectorAll('.sig-item').forEach(b => b.addEventListener('click', () => showSignal(+b.dataset.i)));
+        }
+        openModal('signals-modal');
+        $('signals-modal').querySelector('.sig-box').scrollTop = 0;
+        showSignal(id ? Math.max(0, list.findIndex(x => x.id === id)) : sigCur);
+    }
+
+    function showSignal(i) {
+        const list = SimGestures.SIGNALS, n = list.length;
+        sigCur = (i + n) % n;
+        const sg = list[sigCur];
+        const listBox = $('signals-list');
+        listBox.querySelectorAll('.sig-item').forEach(b => {
+            const on = +b.dataset.i === sigCur;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-selected', String(on));
+            // Only the list scrolls (scrollIntoView would also move the window, hiding its header on phones)
+            if (on) {
+                if (b.offsetTop < listBox.scrollTop) listBox.scrollTop = b.offsetTop - 6;
+                else if (b.offsetTop + b.offsetHeight > listBox.scrollTop + listBox.clientHeight) listBox.scrollTop = b.offsetTop + b.offsetHeight - listBox.clientHeight + 6;
+            }
+        });
+        $('signals-num').textContent = sg.group === 'it' ? 'Indicazioni tecniche · ' + sg.n.replace(/^IT /, '') : 'Gesto ' + sg.n;
+        $('signals-name').textContent = sg.title;
+        // Quotation marks only for the official wording of fig. 11 (the other texts summarise the Indicazioni)
+        $('signals-text').textContent = sg.group === 'it' ? sg.text : '«' + sg.text + '»';
+        $('signals-note').textContent = sg.note || '';
+        $('signals-note').hidden = !sg.note;
+        $('signals-meta').textContent = 'Lo esegue: ' + ({P: '1° arbitro', S: '2° arbitro', PS: '1° e 2° arbitro'}[sg.who]) + ' · ' + sg.refs;
+        const named = sg.steps.filter(x => x.caption);
+        const ol = $('signals-steps');
+        ol.innerHTML = named.map(x => '<li>' + esc(x.caption) + '</li>').join('');
+        ol.hidden = named.length < 2;
+        // Played in a loop, with a short pause between one round and the next
+        clearTimeout(sigTimer);
+        const fig = $('signals-fig'), total = sg.steps.reduce((a, x) => a + (x.dur || 1.6), 0);
+        const run = () => {
+            SimGestures.play(fig, sg.steps, $('signals-cap'), ol, {left: 'A', right: 'B'});
+            sigTimer = setTimeout(run, total * 1000 + 1300);
+        };
+        run();
+    }
+
+    function closeSignals() {
+        clearTimeout(sigTimer);
+        SimGestures.stop($('signals-fig'));
+        closeModal('signals-modal');
+        G.lastFrame = performance.now();
     }
 
     // ======================================================================================
@@ -3114,7 +3641,9 @@
                 return '<div class="' + (lib ? 'lib' : '') + '"><small>' + roman[k] + '</small>' + n + (lib ? ' <small>Libero ' + t.libero.num + ' in campo</small>' : '') + '</div>';
             }).join('') + '</div>';
             const line = (a, b) => '<div class="sh-line"><span>' + a + '</span><span>' + b + '</span></div>';
-            html += line('A referto', d.roster.join(', ') + ' · Libero ' + d.libero + ' · Capitano ' + d.captain);
+            html += line('A referto', t.roster.filter(n => !t.libero.former.includes(n) && n !== t.libero.num).join(', ') + ' · Libero ' + t.libero.num +
+                (t.libero.second != null ? ' · 2° Libero ' + t.libero.second : '') +
+                (t.libero.former.length ? ' (non più in gioco: ' + t.libero.former.join(', ') + ')' : '') + (t.libero.inabile ? ' · inabile a giocare' : '') + ' · Capitano ' + d.captain);
             const onC = [0, 1, 2, 3, 4, 5].map(k => M.onCourt(T, k)).includes(d.captain);
             html += line('Capitano in gioco', onC ? 'n. ' + d.captain + ' (il capitano, in campo)'
                 : (t.gcAsked && t.gcAsked === M.gameCaptain(T) ? 'n. ' + t.gcAsked + ' · ' : 'capitano n. ' + d.captain + ' non in campo · ') + '<button class="btn btn-ghost btn-sm sh-cap" data-cap="' + T + '">Fischia e chiedi</button>');
@@ -3124,6 +3653,7 @@
             html += line('Rimpiazzi del Libero', t.libero.log.length ? t.libero.log.slice(-4).join(', ') + (t.libero.lastRally === M.completedRallies ? ' (in questa interruzione)' : '') : '—');
             html += line('Richieste improprie', t.improper ? String(t.improper) : '—');
             html += line('Sanzioni', t.sanctions.length ? t.sanctions.join(', ') : '—');
+            if (t.notes.length) html += line('Osservazioni', t.notes.join('; '));
             html += '</div>';
         });
         $('sheet-body').innerHTML = html;
@@ -3146,7 +3676,7 @@
 
     function closeModal(id) {
         $(id).hidden = true;
-        const still = ['replay-modal', 'decision-modal', 'feedback-modal', 'help-modal', 'pause-modal', 'report-modal', 'opts-modal'].find(m => !$(m).hidden);
+        const still = ['pm-modal', 'fz-modal', 'signals-modal', 'replay-modal', 'decision-modal', 'feedback-modal', 'help-modal', 'pause-modal', 'report-modal', 'opts-modal'].find(m => !$(m).hidden);
         G.modal = still || (!$('pick-layer').hidden ? 'pick' : !$('dcard').hidden ? 'dcard' : PP.active ? 'person' : null);
         syncScoreFront();
     }
@@ -3184,6 +3714,8 @@
     // Drawing: builds the scene for the renderer
     // ======================================================================================
     const BENCH = {A: {x0: -6.2, x1: -2.8, coach: -6.9}, B: {x0: 2.8, x1: 6.2, coach: 6.9}};
+    /** Each team's bench is on the side of its court (after the change of courts of the decisive set too). */
+    const benchOf = (T, sides) => ((sides || G.M.side)[T] < 0 ? BENCH.A : BENCH.B);
 
     /** The member not on court who gets a card through the game captain stands up while the captain is at the chair. */
     function approachStanding(T, who) {
@@ -3195,7 +3727,7 @@
 
     function personFor(T, num, p) {
         const d = E.TEAM_DEF[T];
-        const isL = num === d.libero;
+        const isL = G.M ? G.M.isLibero(T, num) : num === d.libero;
         return {
             id: T + num, x: p.x, y: p.y, z: p.z || 0, pose: p.pose || 'ready', number: num,
             jersey: isL ? d.liberoJersey : d.jersey, numberColor: isL ? d.liberoNumber : '#fff',
@@ -3284,6 +3816,8 @@
                 } else {
                     const q = posOf[key] || {x: M.side[T] * 4, y: 0};
                     p = {x: q.x, y: q.y, z: 0, pose: 'stand'};
+                    // The injured player stays down while the referees decide what happens
+                    if (event && event.kind === 'case' && event.team === T && event.who === n && phase === 'break' && (event.type === 'injury' || event.type === 'libero_injured')) p.pose = 'hurt';
                     // Walking to the bench for a time-out
                     const H = !rp && G.huddle;
                     if (H && H.from[key] && phase === 'break') {
@@ -3294,6 +3828,16 @@
                             z: 0,
                             pose: k < 1 ? 'walk' : 'stand'
                         };
+                    }
+                    // Change of courts of the decisive set: round the net post to the same position in the other half
+                    const CS = !rp && G.courtSwap;
+                    if (CS && CS.from[key] && phase === 'courts') {
+                        const k = clamp(((G.clock || 0) - CS.t0) / CS.dur, 0, 1), e2 = k * k * (3 - 2 * k);
+                        const a = CS.from[key], b = CS.to[key], via = {x: 0, y: (T === 'A' ? 1 : -1) * 6.1};
+                        const l1 = Math.hypot(via.x - a.x, via.y - a.y), l2 = Math.hypot(b.x - via.x, b.y - via.y);
+                        const d = e2 * (l1 + l2), u = l1 + l2 ? (d <= l1 ? d / (l1 || 1) : (d - l1) / (l2 || 1)) : 1;
+                        const s0 = d <= l1 ? a : via, s1 = d <= l1 ? via : b;
+                        p = {x: s0.x + (s1.x - s0.x) * u, y: s0.y + (s1.y - s0.y) * u, z: 0, pose: k < 1 ? 'walk' : 'stand'};
                     }
                     // Called to the referee's chair for a sanction, then back
                     const A = !rp && G.approach;
@@ -3321,6 +3865,7 @@
                     };
                 }
                 const person = personFor(T, n, p);
+                if (!rp && G.tip) person.label = tipLabel(T, n);
                 if (R && (phase === 'rally' || phase === 'decision') && R.moves[key]) person.act = actOf(R, key, t);
                 // The server bouncing the ball before the toss
                 if (R && R.server.team === T && R.server.num === n && (phase === 'prep' || ((phase === 'rally' || phase === 'decision') && t < R.ball[0].t0))) (person.act = person.act || {}).dribble = true;
@@ -3353,10 +3898,12 @@
 
         // Benches, coaches, Libero off court, players waiting in the substitution zone
         ['A', 'B'].forEach(T => {
-            const d = E.TEAM_DEF[T], team = M.teams[T], b = BENCH[T];
+            const d = E.TEAM_DEF[T], team = M.teams[T], b = benchOf(T, rp && R && R.side);
             const onCourtNums = courtNums(T);
-            let bench = d.roster.filter(n => !onCourtNums.includes(n) && !(rp && rp.snap ? false : team.out && team.out[n]));
-            if (!onCourtNums.includes(d.libero)) bench.push(d.libero);
+            let bench = team.roster.filter(n => !onCourtNums.includes(n) && !(rp && rp.snap ? false : team.out && team.out[n]));
+            [d.libero].concat(team.libero.former, [team.libero.num, team.libero.second]).filter(n => n != null).forEach(n => {
+                if (!onCourtNums.includes(n) && !bench.includes(n) && !(team.out && team.out[n])) bench.push(n);
+            });
             const e = event;
             bench = bench.filter(n => !(e && e.team === T && e.inn === n));
             // Substitution animation: the player going out walks from the court to the zone
@@ -3547,7 +4094,7 @@
                 const bounceT = phase === 'prep' ? G.prepT : t;
                 const dribble = Math.abs(Math.sin(bounceT * 3.2));
                 ball = {
-                    x: sp.x - M.side[R.server.team] * 0.25,
+                    x: sp.x - sideIn(R, R.server.team) * 0.25,
                     y: sp.y + 0.25,
                     z: 0.15 + dribble * 0.9,
                     spin: bounceT * 4
@@ -3560,8 +4107,8 @@
             // Where the referees look: at the service the 1st watches the serving team, the 2nd the receiving team
             // (positions); then both follow the ball
             const svc = phase === 'prep' || ((phase === 'rally' || phase === 'decision') && t < R.tHit + 0.25);
-            ref1.lookX = svc ? M.side[R.serving] * 7 : ball ? ball.x : null;
-            if (ref2) ref2.lookX = svc ? M.side[R.receiving] * 4.5 : ball ? ball.x : null;
+            ref1.lookX = svc ? sideIn(R, R.serving) * 7 : ball ? ball.x : null;
+            if (ref2) ref2.lookX = svc ? sideIn(R, R.receiving) * 4.5 : ball ? ball.x : null;
         }
 
         // Net shake and impact mark (visual aids)
@@ -3596,9 +4143,9 @@
             let lx = 0;
             // At the service the 1st referee watches the serving team, the 2nd the receiving team (positions)
             const serviceTime = R && (phase === 'prep' || t < R.tHit + 0.25);
-            if (serviceTime && (rp ? RP.view : G.view) === 'second') lx = M.side[R.receiving] * 3.2;
+            if (serviceTime && (rp ? RP.view : G.view) === 'second') lx = sideIn(R, R.receiving) * 3.2;
             else if (ball) lx = ball.x * 0.4;
-            else if (R) lx = M.side[R.server.team] * 3.2;
+            else if (R) lx = sideIn(R, R.server.team) * 3.2;
             const dt = Math.min(0.05, (performance.now() - ((rp ? RP.lastLook : G.lastLook) || performance.now())) / 1000);
             if (rp) RP.lastLook = performance.now(); else G.lastLook = performance.now();
             renderer.lookAt(clamp(Number.isFinite(lx) ? lx : 0, -3.6, 3.6), rp ? dt : (G.paused || G.modal ? 0 : dt));
@@ -3614,7 +4161,13 @@
             if (q.id === PP.chosen) q.highlight = 'rgba(255,213,79,.7)';
             else if (q.id === PP.hover) q.highlight = 'rgba(255,255,255,.5)';
         });
-        renderer.render({people, ball, netHeight: E.NET_H, netShake, markers});
+        // A ball from another court (outside interference), during the rally and in its replays
+        const extraBalls = [];
+        if (R && R.extra && (rp ? !rp.snap : (phase === 'rally' || phase === 'decision'))) {
+            const xb = M.extraBallAt(R, t);
+            if (xb) extraBalls.push(xb);
+        }
+        renderer.render({people, ball, extraBalls, netHeight: E.NET_H, netShake, markers});
     }
 
     // ======================================================================================
@@ -3670,6 +4223,8 @@
             $('peek-view').textContent = G.top ? 'Vista dal tuo posto' : 'Vista dall’alto';
         });
         $('log-close').addEventListener('click', () => toggleLog(false));
+        $('btn-tip').addEventListener('click', () => toggleTip());
+        $('tip-close').addEventListener('click', () => toggleTip(false));
         $('btn-help').addEventListener('click', () => {
             if (!G.modal) openHelp();
         });
@@ -3782,6 +4337,7 @@
             } else if (k === 'r') toggleSheet();
             else if (k === 'c') toggleLog();
             else if (k === 'h' && !G.modal) openHelp();
+            else if (k === 's' && !G.modal) toggleTip();
             else if (k === 'o' && (!G.modal || G.modal === 'pause-modal')) openOptions();
             else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
                 e.preventDefault();
@@ -3867,6 +4423,9 @@
                 authorize,
                 evaluateRally,
                 endMatch,
+                endOfSet,
+                startBreak,
+                openSignals,
                 updateScore,
                 askCaptain,
                 RP

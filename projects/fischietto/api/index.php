@@ -3,6 +3,8 @@
  * Portal API. Every call names its action with ?r=name.
  *
  * Public:            auth.register, auth.login, auth.logout, auth.me
+ * SavAccount:        auth.sav.start, auth.sav.callback (SavAccount comes back there), auth.sav.finish, auth.sav.create,
+ *                    auth.sav.code, auth.sav.link, auth.sav.unlink   (see lib/savaccount.php)
  * User (>=1):        content, state.get, state.set, auth.password, auth.profile
  *   (after a password reset only auth.password is allowed until the password is changed)
  * Content moderator (>=5): admin.overview (aggregated, anonymous), admin.content, admin.question.save|toggle|delete, admin.ref.save|delete, admin.flags
@@ -21,6 +23,7 @@ require __DIR__ . '/../lib/mailer.php';
 require __DIR__ . '/../lib/email-template.php';
 require __DIR__ . '/../lib/users.php';
 require __DIR__ . '/../lib/documents.php';
+require __DIR__ . '/../lib/savaccount.php';
 
 set_exception_handler(function (Throwable $e) {
     error_log('[fipav-ripasso] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
@@ -64,8 +67,8 @@ switch ($route) {
     case 'auth.me':
         only('GET');
         $s = current_session();
-        if (!$s) send_json(['ok' => true, 'user' => null]);
-        send_json(['ok' => true, 'user' => public_user($s), 'csrf' => $s['csrf_token']]);
+        if (!$s) send_json(['ok' => true, 'user' => null, 'savaccount' => sav_enabled()]);
+        send_json(['ok' => true, 'user' => public_user($s), 'csrf' => $s['csrf_token'], 'savaccount' => sav_enabled()]);
 
     case 'auth.register':
         only('POST');
@@ -109,6 +112,133 @@ switch ($route) {
         if (mb_strlen($name) < 2) fail('Nome troppo corto.', 422, 'validation');
         db()->prepare('UPDATE ' . t('users') . ' SET name = ? WHERE id = ?')->execute([$name, $s['id']]);
         send_json(['ok' => true, 'user' => public_user(find_user($s['id']))]);
+
+    // ---------- Continua con SavAccount (lib/savaccount.php) ----------
+
+    case 'auth.sav.callback':
+        // A page SavAccount opens (it redirects back to the portal), not a JSON call
+        only('GET');
+        ensure_schema();
+        sav_callback();
+
+    case 'auth.sav.start':
+        // {mode: login|connect, key} -> {url}: the page goes there; connect links the signed-in account
+        only('POST');
+        if (!sav_enabled()) fail('L’accesso con SavAccount non è disponibile in questo momento.', 503, 'sav_off');
+        ensure_schema();
+        $b = request_body();
+        $keyHash = sav_key($b);
+        $uid = null;
+        $mode = ($b['mode'] ?? '') === 'connect' ? 'connect' : 'login';
+        if ($mode === 'connect') {
+            $s = require_user();
+            require_csrf($s);
+            $uid = (int)$s['id'];
+        }
+        sav_limit('start', 30, 15);
+        sav_attempt('start');
+        send_json(['ok' => true, 'url' => sav_start($mode, $keyHash, $uid)]);
+
+    case 'auth.sav.finish':
+        // {handoff, key}: what SavAccount said. Signed in, linked, or what is left to do (a new account, or proving an existing one)
+        only('POST');
+        ensure_schema();
+        sav_limit('finish', 30, 15);
+        $b = request_body();
+        $f = sav_flow_for($b, ['in', 'connected', 'taken', 'signup', 'link']);
+        if ($f['result'] === 'taken') {
+            sav_drop($f);
+            fail('Questo SavAccount è già collegato a un altro account Fischietto.', 409, 'sav_taken');
+        }
+        if ($f['result'] === 'in') {
+            sav_drop($f);
+            send_json(['ok' => true] + sav_sign_in((int)$f['target_id']));
+        }
+        if ($f['result'] === 'connected') {
+            $s = current_session();
+            if (!$s || (int)$s['id'] !== (int)$f['target_id']) fail('Questo accesso con SavAccount è scaduto: ricomincia.', 410, 'sav_expired');
+            sav_drop($f);
+            sav_link((int)$s['id'], (string)$f['sub']);
+            send_json(['ok' => true, 'connected' => true, 'user' => public_user(find_user((int)$s['id']))]);
+        }
+        if ($f['result'] === 'signup') send_json(['ok' => true, 'signup' => ['name' => $f['name'], 'email' => $f['email']]]);
+        $u = find_user((int)$f['target_id']);
+        send_json(['ok' => true, 'link' => ['email' => $f['email'], 'hasPassword' => $u && (string)$u['password_hash'] !== '']]);
+
+    case 'auth.sav.create':
+        // {handoff, key, name, acceptPrivacy}: a new account for an address nobody has, confirmed by SavAccount
+        only('POST');
+        ensure_schema();
+        $b = request_body();
+        $f = sav_flow_for($b, ['signup']);
+        $name = str_param($b, 'name', 100, true);
+        if (mb_strlen($name) < 2) fail('Inserisci nome e cognome.', 422, 'validation');
+        if (empty($b['acceptPrivacy'])) fail('Per creare l’account devi aver letto l’informativa sulla privacy.', 422, 'privacy_required');
+        // Someone may have taken the address or this SavAccount in the meantime
+        if (find_user_by_email((string)$f['email']) || sav_user_by_sub((string)$f['sub'])) {
+            sav_drop($f);
+            fail('Questo accesso con SavAccount è scaduto: ricomincia.', 410, 'sav_expired');
+        }
+        sav_create_account($f, $name);
+        sav_drop($f);
+        send_json(['ok' => true, 'pending' => true, 'message' => 'Account creato. Un amministratore deve abilitarlo: appena sarà approvato potrai accedere con SavAccount.'], 201);
+
+    case 'auth.sav.code':
+        // {handoff, key}: sends a code to the address of the existing account, to prove it is theirs
+        only('POST');
+        ensure_schema();
+        $b = request_body();
+        $f = sav_flow_for($b, ['link']);
+        if (!mail_enabled()) fail('L’invio delle email non è disponibile: usa la password del tuo account.', 503, 'mail_off');
+        sav_limit('code', 3, 15);
+        sav_attempt('code');
+        $code = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        db()->prepare('UPDATE ' . t('sav_flows') . ' SET code_hash = ?, code_tries = 0, code_until = ? WHERE id = ?')
+            ->execute([hash('sha256', $f['id'] . ':' . $code), gmdate('Y-m-d H:i:s', time() + SAV_CODE_MINUTES * 60), $f['id']]);
+        send_sav_code(find_user((int)$f['target_id']), $code);
+        send_json(['ok' => true]);
+
+    case 'auth.sav.link':
+        // {handoff, key, password | code}: proves the existing account, joins the SavAccount to it and signs in
+        only('POST');
+        ensure_schema();
+        $b = request_body();
+        $f = sav_flow_for($b, ['link']);
+        sav_limit('link', 10, 15);
+        $u = find_user((int)$f['target_id']);
+        if (!$u) {
+            sav_drop($f);
+            fail('Questo accesso con SavAccount è scaduto: ricomincia.', 410, 'sav_expired');
+        }
+        if (isset($b['code'])) {
+            // Counted before it is compared; after 5 wrong codes a new one has to be asked for
+            if (!$f['code_hash'] || (int)$f['code_tries'] >= SAV_CODE_TRIES || strtotime($f['code_until'] . ' UTC') < time()) {
+                fail('Il codice è scaduto: chiedine uno nuovo.', 410, 'sav_code_expired');
+            }
+            db()->prepare('UPDATE ' . t('sav_flows') . ' SET code_tries = code_tries + 1 WHERE id = ?')->execute([$f['id']]);
+            if (!hash_equals((string)$f['code_hash'], hash('sha256', $f['id'] . ':' . str_param($b, 'code', 12)))) fail('Il codice non è corretto.', 422, 'sav_code_wrong');
+        } else {
+            $ok = (string)$u['password_hash'] !== '' && password_verify((string)($b['password'] ?? ''), $u['password_hash']);
+            if (!$ok) {
+                sav_attempt('link');
+                fail('La password non è corretta.', 422, 'bad_password');
+            }
+        }
+        sav_drop($f);
+        sav_link((int)$u['id'], (string)$f['sub']);
+        send_json(['ok' => true] + sav_sign_in((int)$u['id']));
+
+    case 'auth.sav.unlink':
+        // Only when the account has a password: it always keeps a way to sign in
+        only('POST');
+        $s = require_user();
+        require_csrf($s);
+        $row = find_user((int)$s['id']);
+        if (empty($row['sav_sub'])) send_json(['ok' => true, 'user' => public_user($row)]);
+        if ((string)$row['password_hash'] === '') fail('Prima scegli una password: il tuo account deve avere almeno un modo per accedere.', 409, 'sav_last_method');
+        db()->prepare('UPDATE ' . t('users') . ' SET sav_sub = NULL WHERE id = ?')->execute([$s['id']]);
+        send_sav_notice($row, false);
+        send_json(['ok' => true, 'user' => public_user(find_user((int)$s['id']))]);
 
     // ---------- Quiz content ----------
 

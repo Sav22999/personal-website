@@ -99,8 +99,8 @@ function cleanApp($project, $defaultPrefix)
 // Fischietto keeps its settings in a different file and format
 function cleanFischietto()
 {
-    $file = __DIR__ . '/../ripasso-fipav/lib/config.php';
-    if (!is_file($file)) throw new RuntimeException('ripasso-fipav/lib/config.php not found');
+    $file = __DIR__ . '/../fischietto/lib/config.php';
+    if (!is_file($file)) throw new RuntimeException('fischietto/lib/config.php not found');
     $config = require $file;
     $c = $config['db'];
     $db = connectTo($c['host'], (int)($c['port'] ?? 3306), $c['name'], $c['user'], $c['pass']);

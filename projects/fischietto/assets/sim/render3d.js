@@ -489,6 +489,12 @@
             push([b.x, b.y, 0.001], () => this.drawBallShadow(b));
             push([b.x, b.y, b.z], () => this.drawBall(b));
         }
+        (scene.extraBalls || []).forEach(b => {
+            push([b.x, b.y, 0.001], () => this.drawBallShadow(b));
+            push([b.x, b.y, b.z], () => this.drawBall(b));
+        });
+        // Basketball backboards over the free zone behind the end lines (SimEngine.BOARD: x = ±11.6)
+        [-1, 1].forEach(sx => push([sx * 11.6, 0, 3.4], () => this.drawBackboard(sx)));
         (scene.markers || []).forEach(m => push([m.x, m.y, 0.01], () => this.drawMarker(m)));
 
         items.sort((a, b) => b.z - a.z);
@@ -543,6 +549,41 @@
         const topBandColor = shake ? '#fff9c4' : C.netBand;
         this.poly([[t0, y0, top - 0.07], [t1, y1, top - 0.07], [t1, y1, top], [t0, y0, top]], topBandColor, shake ? 'rgba(255,213,79,0.75)' : null, 1.5);
         this.poly([[b0, y0, bottom], [b1, y1, bottom], [b1, y1, bottom + 0.05], [b0, y0, bottom + 0.05]], '#dcdcdc');
+    };
+
+    /** A basketball backboard with its rim and support, facing the court (an object outside the playing court). */
+    Renderer.prototype.drawBackboard = function (sx) {
+        const x = sx * 11.6, w = 0.9, z0 = 2.9, z1 = 3.95;
+        const ctx = this.ctx;
+        // Support from the end wall
+        const s0 = this.cam.project([sx * 15.6, 0, 4.4]), s1 = this.cam.project([x + sx * 0.05, 0, 3.6]);
+        const s2 = this.cam.project([sx * 15.6, 0, 3.0]), s3 = this.cam.project([x + sx * 0.05, 0, 3.0]);
+        if (s0 && s1 && s2 && s3) {
+            ctx.strokeStyle = '#3a4659';
+            ctx.lineWidth = Math.max(1.5, 0.06 * s1.s);
+            ctx.beginPath();
+            ctx.moveTo(s0.x, s0.y);
+            ctx.lineTo(s1.x, s1.y);
+            ctx.moveTo(s2.x, s2.y);
+            ctx.lineTo(s3.x, s3.y);
+            ctx.stroke();
+        }
+        this.poly([[x, -w, z0], [x, w, z0], [x, w, z1], [x, -w, z1]], 'rgba(235,240,247,0.92)', '#1b2433', 2);
+        this.poly([[x, -0.3, z0 + 0.15], [x, 0.3, z0 + 0.15], [x, 0.3, z0 + 0.6], [x, -0.3, z0 + 0.6]], 'rgba(0,0,0,0)', '#d4472b', 2);
+        // Rim
+        const pts = [];
+        for (let i = 0; i <= 16; i++) {
+            const a = i / 16 * Math.PI * 2;
+            const q = this.cam.project([x - sx * (0.38 + Math.cos(a) * 0.23), Math.sin(a) * 0.23, 3.05]);
+            if (q) pts.push(q);
+        }
+        if (pts.length > 2) {
+            ctx.strokeStyle = '#e0612f';
+            ctx.lineWidth = Math.max(1.2, 0.03 * pts[0].s);
+            ctx.beginPath();
+            pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+            ctx.stroke();
+        }
     };
 
     Renderer.prototype.drawPost = function (y, h) {
@@ -625,7 +666,7 @@
         ctx.save();
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fillStyle = '#f7d21a';
+        ctx.fillStyle = b.color || '#f7d21a';
         ctx.fill();
         ctx.clip();
         if (r > 3.5) {
@@ -1012,7 +1053,8 @@
         if (this.view === 'top') return this.drawToken(p);
         const ctx = this.ctx;
         const H = p.h || 1.9;
-        const sitting = p.pose === 'sit';
+        const hurt = p.pose === 'hurt';
+        const sitting = p.pose === 'sit' || hurt;
         const pose = p.pose || 'stand';
         // Detailed graphics: the body follows what the player is doing (steps, run-up, jumps, touches), with fingers
         const anim = this.quality === 'high' && !sitting;
@@ -1022,7 +1064,8 @@
         const bodyH = H * (1 - crouch);
         const zf = p.z || 0;
         // Sitting on a bench: hips at seat height, knees and feet towards the court
-        const SEAT = 0.47, toCourt = -Math.sign(p.y || 1);
+        // (hurt: sitting on the floor, legs stretched along the court)
+        const SEAT = hurt ? 0.1 : 0.47, toCourt = hurt ? (p.y >= 0 ? -1 : 1) : -Math.sign(p.y || 1);
         const seat = sitting ? this.cam.project([p.x, p.y, zf + SEAT]) : null;
         const foot = sitting ? this.cam.project([p.x, p.y + toCourt * 0.48, zf]) : this.cam.project([p.x, p.y, zf]);
         const head = this.cam.project([p.x, p.y, zf + (sitting ? SEAT + H * 0.47 : bodyH)]);
@@ -1198,8 +1241,9 @@
             const u = hpx / 202, f = p.live.flip || 1;
             ['L', 'R'].forEach(k => {
                 const a = p.live[k];
-                // (7th value: where the hand points, as in the drawing: e.g. the index towards the chest)
-                arms.push([(k === 'L' ? -1 : 1) * f, (a.x - 130) * u * f, top + (a.y - 30) * u, a.hand, [cx + (a.ex - 130) * u * f, top + (a.ey - 30) * u], undefined, a.hd ? [a.hd[0] * f, a.hd[1]] : null]);
+                // (7th value: where the hand points, as in the drawing: e.g. the index towards the chest; an arm
+                // behind the back, as in the change of courts, is drawn before the body)
+                arms.push([(k === 'L' ? -1 : 1) * f, (a.x - 130) * u * f, top + (a.y - 30) * u, a.hand, [cx + (a.ex - 130) * u * f, top + (a.ey - 30) * u], a.back ? false : undefined, a.hd ? [a.hd[0] * f, a.hd[1]] : null]);
             });
         } else if (pose === 'block') {
             arm(-1, -w * 0.42, up);

@@ -91,7 +91,7 @@ function client_ip(): string
     return substr((string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
 }
 
-/** Path of the portal folder (e.g. "/projects/ripasso-fipav/"), used for the cookie. */
+/** Path of the portal folder (e.g. "/projects/fischietto/"), used for the cookie. */
 function app_base_path(): string
 {
     $script = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/'));
@@ -187,7 +187,7 @@ function current_session(): ?array
     $token = $_COOKIE[AUTH_COOKIE] ?? '';
     if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/', $token)) return $cached = null;
     $st = db()->prepare(
-        'SELECT u.id, u.name, u.email, u.permissions, u.status, u.must_change_password, u.email_verified_at, u.created_at, a.csrf_token, a.last_seen_at, a.token_hash
+        'SELECT u.id, u.name, u.email, u.permissions, u.status, u.must_change_password, u.email_verified_at, u.created_at, u.sav_sub, (u.password_hash <> \'\') AS has_password, a.csrf_token, a.last_seen_at, a.token_hash
          FROM ' . t('auth_tokens') . ' a JOIN ' . t('users') . ' u ON u.id = a.user_id
          WHERE a.token_hash = ? AND a.expires_at > UTC_TIMESTAMP()'
     );
@@ -224,6 +224,9 @@ function public_user(array $u): array
         'mustChangePassword' => !empty($u['must_change_password']),
         'createdAt' => $u['created_at'] ?? null,
         'verified' => !empty($u['email_verified_at']),
+        // Ways to sign in (never the SavAccount identifier itself)
+        'hasPassword' => array_key_exists('has_password', $u) ? (bool)$u['has_password'] : (string)($u['password_hash'] ?? '') !== '',
+        'savLinked' => !empty($u['sav_sub']),
     ];
 }
 
@@ -286,7 +289,7 @@ function ensure_schema(): void
     } catch (Throwable $e) {
         return; // portal not installed yet
     }
-    if ($version >= 7) return;
+    if ($version >= 8) return;
 
     $pdo = db();
     if ($version < 2) {
@@ -340,6 +343,15 @@ function ensure_schema(): void
         }
         $pdo->exec(email_tokens_table_sql());
         $pdo->prepare('INSERT INTO ' . t('meta') . " (k, v) VALUES ('schema_version', '7') ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute();
+    }
+    if ($version < 8 && function_exists('sav_flows_table_sql')) {
+        // v8: "Continua con SavAccount": the SavAccount linked to each account and the sign-ins in progress
+        $have = array_column($pdo->query('SHOW COLUMNS FROM ' . t('users'))->fetchAll(), 'Field');
+        if (!in_array('sav_sub', $have, true)) {
+            $pdo->exec('ALTER TABLE ' . t('users') . " ADD COLUMN `sav_sub` VARCHAR(190) NULL AFTER `password_hash`, ADD UNIQUE KEY `uq_sav` (`sav_sub`)");
+        }
+        $pdo->exec(sav_flows_table_sql());
+        $pdo->prepare('INSERT INTO ' . t('meta') . " (k, v) VALUES ('schema_version', '8') ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute();
     }
 }
 

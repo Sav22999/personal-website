@@ -2,7 +2,7 @@
 $current_page = 'projects';
 $title = 'Fischietto';
 $description = 'Personal, unofficial web app to help volleyball referees study, revise and stay up to date with the FIPAV rulebook: quizzes, rule references, official documents, personal stats and a match simulation to referee in real time. A project by Saverio Morelli.';
-$canonical = '/projects/about/ripasso-fipav/';
+$canonical = '/projects/about/fischietto/';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -29,7 +29,7 @@ $canonical = '/projects/about/ripasso-fipav/';
 <section class="section">
     <div class="addon-hero">
         <div class="addon-icon">
-            <img src="/images/projects/ripasso-fipav.png" alt="Fischietto icon">
+            <img src="/images/projects/fischietto.png" alt="Fischietto icon">
         </div>
         <div class="addon-info">
             <p class="addon-description">A personal, unofficial web app for Italian volleyball referees who
@@ -58,7 +58,7 @@ $canonical = '/projects/about/ripasso-fipav/';
                 </div>
             </div>
             <div class="book-actions">
-                <a href="/projects/ripasso-fipav/" class="book-btn book-btn-primary">
+                <a href="/projects/fischietto/" class="book-btn book-btn-primary">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                          stroke-linejoin="round">
                         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>

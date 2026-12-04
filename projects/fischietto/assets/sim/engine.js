@@ -26,7 +26,7 @@
             label: 'Squadra A', short: 'A',
             jersey: '#2f6fd0', shorts: '#14264a', trim: '#ffffff', hair: '#3b2a1f',
             liberoJersey: '#ffd54f', liberoNumber: '#14264a',
-            roster: [1, 2, 3, 5, 7, 8, 9, 10, 11, 13, 14, 16], libero: 6, captain: 3,
+            roster: [1, 2, 3, 5, 7, 8, 9, 10, 11, 13, 14, 16], libero: 6, libero2: 17, captain: 3,
             lineup: [7, 10, 3, 11, 5, 9],
             roles: {
                 7: 'S',
@@ -47,7 +47,7 @@
             label: 'Squadra B', short: 'B',
             jersey: '#e2552b', shorts: '#3b1a12', trim: '#ffd5c2', hair: '#1f1712',
             liberoJersey: '#1f8a5b', liberoNumber: '#ffffff',
-            roster: [1, 2, 4, 5, 8, 10, 12, 13, 15, 17, 18, 20], libero: 7, captain: 12,
+            roster: [1, 2, 4, 5, 8, 10, 12, 13, 15, 17, 18, 20], libero: 7, libero2: 16, captain: 12,
             lineup: [4, 12, 8, 15, 1, 2],
             roles: {
                 4: 'S',
@@ -81,6 +81,8 @@
         serve_8s: {label: 'Servizio oltre gli 8 secondi', group: 'Servizio', team: true},
         serve_net: {label: 'Servizio in rete', group: 'Servizio', team: true},
         serve_early: {label: 'Servizio prima del fischio: si ripete', group: 'Servizio', team: false},
+        serve_toss: {label: 'Palla non lanciata o lasciata cadere al servizio', group: 'Servizio', team: true},
+        screening: {label: 'Velo', group: 'Servizio', team: true},
         pos_fault: {label: 'Fallo di posizione', group: 'Posizione', team: true},
         four_hits: {label: 'Quattro tocchi', group: 'Tocco di palla', team: true},
         catch: {label: 'Palla trattenuta', group: 'Tocco di palla', team: true},
@@ -97,6 +99,8 @@
         block_serve: {label: 'Muro sul servizio avversario', group: 'Muro', team: true},
         back_block: {label: 'Muro di un difensore', group: 'Muro', team: true},
         double_fault: {label: 'Doppio fallo: si rigioca', group: 'Altro', team: false},
+        injury: {label: 'Infortunio: interrompi, si rigioca', group: 'Altro', team: false},
+        interference: {label: 'Interferenza esterna: si rigioca', group: 'Altro', team: false},
         no_fault: {label: 'Ho fischiato per errore: si ripete (doppio fallo)', group: 'Altro', team: false},
     };
 
@@ -109,6 +113,10 @@
         serve_8s: '1',
         serve_net: '1',
         serve_early: '1',
+        serve_toss: '1',
+        screening: '1',
+        injury: 'both',
+        interference: 'both',
         pos_fault_serving: '1',
         pos_fault_receiving: '2',
         four_hits: '1',
@@ -126,6 +134,15 @@
         block_serve: 'both',
         back_block: 'both',
     };
+
+    /** Decisions after which the rally is replayed (no point): the same team serves again. */
+    const REPLAY_KEYS = ['serve_early', 'no_fault', 'double_fault', 'injury', 'interference'];
+
+    /**
+     * Basketball backboards hanging over the free zone behind the end lines (x = ±BOARD_X): an "object outside the
+     * playing court" the ball can hit (Indicazioni tecniche 4.3.12). The renderer draws them at the same place.
+     */
+    const BOARD = {x: 11.6, z0: 2.9, z1: 3.95, w: 0.9};
 
     const REQUEST_DECISIONS = {
         authorize: 'Autorizza',
@@ -160,11 +177,20 @@
             libero: true,
             fouls: 1,
             formations: 'easy',
-            conduct: 'auto'
+            conduct: 'auto',
+            roster: 'full'          // players on the score sheet: 'full' (12 + Libero), 'short' (8 + Libero), 'min' (6 + Libero)
         }, opts || {});
+        this.pendingCases = [];
+        // Values of the options set to "auto": they follow the referee (see adapt)
         this.autoConduct = 1;
+        this.autoFouls = 1;
+        this.autoFreq = 0.45;
+        this.autoPro = false;
+        this.posStreak = 0;
         this.score = {A: 0, B: 0};
-        this.side = {A: -1, B: 1};
+        // Team "A" plays the 1st set on the scorer's left, "B" on the right (Manuale del segnapunti, sorteggio). The
+        // scorer's table is at y > 0 facing the court, so his left is x > 0: from the 1st referee's chair A is on the right
+        this.side = {A: 1, B: -1};
         this.serving = chance(0.5) ? 'A' : 'B';
         this.teams = {A: this.newTeam('A'), B: this.newTeam('B')};
         this.rallyNo = 0;
@@ -178,11 +204,28 @@
 
     Match.prototype.newTeam = function (key) {
         const d = TEAM_DEF[key];
-        const reserves = d.roster.filter(n => !d.lineup.includes(n));
-        return {
-            key, def: d,
+        // Fewer players on the score sheet: injuries and expulsions then lead to exceptional substitutions, the
+        // recovery time and incomplete teams (Rule 15.7, 17.1.2, 6.4.3)
+        let roster = d.roster.slice();
+        if (this.opts.roster === 'short') {
+            const extra = d.roster.filter(n => !d.lineup.includes(n));
+            const keep = [extra.find(n => d.roles[n] === 'OH'), extra.find(n => d.roles[n] === 'M')].filter(n => n != null);
+            roster = d.roster.filter(n => d.lineup.includes(n) || keep.includes(n));
+        } else if (this.opts.roster === 'min') roster = d.lineup.slice();
+        const reserves = roster.filter(n => !d.lineup.includes(n));
+        return this.initTeam({
+            key, def: d, roster,
             lineup: d.lineup.slice(),
-            libero: {num: d.libero, on: null, lastRally: -99, log: []},
+            // inabile: the Libero can no longer play (injured, declared unable, expelled) and nobody replaced him yet;
+            // former: Liberos who were re-designated (they keep the Libero jersey and cannot play again)
+            // second: the other Libero on the score sheet (about half of the teams have two), who plays only when the
+            // first one becomes unable to play (Rule 19.4.3); redesigned: Liberos replaced by a re-designation
+            libero: {num: d.libero, second: chance(0.5) ? d.libero2 : null, on: null, lastRally: -99, log: [], inabile: false, former: [], redesigned: []},
+            twoLiberos: false,
+            injured: {},        // players injured and substituted exceptionally (out for the match)
+            recovery: {},       // players who already had the 3' recovery time
+            notes: [],          // what goes in the "Osservazioni" box of the score sheet
+            liberoFor: null,    // injured back-row player the Libero is replacing (Casistica 19.8)
             subs: {count: 0, list: [], starterOut: {}, starterBack: {}, reserveIn: {}, reserveDone: {}},
             reserves,
             timeouts: 0,
@@ -191,7 +234,11 @@
             conduct: {verbal: false, yellow: false, members: {}},
             sanctions: [],
             out: {},            // expelled ('set') or disqualified ('match') members: in the locker room
-        };
+        });
+    };
+    Match.prototype.initTeam = function (t) {
+        t.twoLiberos = t.libero.second != null;
+        return t;
     };
 
     Match.prototype.userRole = function () {
@@ -227,7 +274,17 @@
      */
     Match.prototype.foulLevel = function () {
         const f = this.opts.fouls;
+        if (f === 'auto') return this.autoFouls;
         return typeof f === 'number' ? f : 1;
+    };
+    /** How often an irregular situation is prepared (0..1); with "auto" it follows the referee. */
+    Match.prototype.freqLevel = function () {
+        const f = this.opts.freq;
+        return f === 'auto' ? this.autoFreq : typeof f === 'number' ? f : 0.45;
+    };
+    /** Realistic formations: chosen, or (with "auto") reached by judging the positions well. */
+    Match.prototype.proForms = function () {
+        return this.opts.formations === 'pro' || (this.opts.formations === 'auto' && this.autoPro);
     };
     /**
      * Misconduct (players and coaches): a multiplier like the one above. With 'auto' it follows the referee:
@@ -236,9 +293,23 @@
     Match.prototype.conductLevel = function () {
         return this.opts.conduct === 'auto' ? this.autoConduct : this.opts.conduct;
     };
-    Match.prototype.adaptConduct = function (ok) {
-        if (this.opts.conduct !== 'auto') return;
-        this.autoConduct = clamp(this.autoConduct + (ok ? -0.06 : 0.18), 0.35, 1.8);
+    /**
+     * The options set to "auto" follow the referee after every decision:
+     *  conduct: good decisions calm the teams down, mistakes raise their discontent (and their misconduct);
+     *  fouls and situations: the more you decide well the more (and trickier) faults you get, mistakes lower them so
+     *  you can focus;
+     *  formations: simple at first, realistic after three positional decisions right in a row (and back to simple
+     *  after a mistake on a position).
+     */
+    Match.prototype.adaptConduct = function (ok, sitId) {
+        if (this.opts.conduct === 'auto') this.autoConduct = clamp(this.autoConduct + (ok ? -0.06 : 0.18), 0.35, 1.8);
+        if (this.opts.fouls === 'auto') this.autoFouls = clamp(this.autoFouls + (ok ? 0.05 : -0.12), 0.4, 1.7);
+        if (this.opts.freq === 'auto') this.autoFreq = clamp(this.autoFreq + (ok ? 0.012 : -0.035), 0.3, 0.65);
+        if (this.opts.formations === 'auto' && (sitId === 'pos_receiving' || sitId === 'pos_serving')) {
+            this.posStreak = ok ? this.posStreak + 1 : 0;
+            if (this.posStreak >= 3) this.autoPro = true;
+            if (!ok) this.autoPro = false;
+        }
     };
     /**
      * Game captain (Rule 5.1.2): the team captain while on court; otherwise a player on court designated by the
@@ -248,12 +319,17 @@
         const t = this.teams[team];
         const on = [0, 1, 2, 3, 4, 5].map(k => this.onCourt(team, k));
         if (on.includes(t.def.captain)) return t.def.captain;
-        if (!t.gc || !on.includes(t.gc) || t.gc === t.def.libero) t.gc = pick(on.filter(n => n !== t.def.libero));
+        if (!t.gc || !on.includes(t.gc) || t.gc === t.libero.num) t.gc = pick(on.filter(n => n !== t.libero.num));
         return t.gc;
+    };
+    /** Wears the Libero jersey: the current Libero and the ones who were re-designated. */
+    Match.prototype.isLibero = function (team, num) {
+        const L = this.teams[team].libero;
+        return num === L.num || num === L.second || L.former.includes(num);
     };
     Match.prototype.roleOf = function (team, num) {
         const t = this.teams[team];
-        if (num === t.libero.num) return 'L';
+        if (num === t.libero.num || num === t.libero.second) return 'L';
         return t.def.roles[num] || 'OH';
     };
     Match.prototype.indexOf = function (team, num) {
@@ -276,7 +352,7 @@
     // ---------- Formations ----------
     /** Random legal positions for the 6 players (local coords, index = position - 1). */
     Match.prototype.legalFormation = function (team, serving) {
-        if (this.opts.formations === 'pro') {
+        if (this.proForms()) {
             const p = this.proFormation(team, serving);
             if (p) return p;
         }
@@ -447,7 +523,16 @@
     Match.prototype.betweenEvents = function () {
         const ev = [];
         if (this.over) return ev;
-        const freq = this.opts.freq;
+        const freq = this.freqLevel();
+        // Cases left by the last rally (a player injured during it), before anything else
+        while (this.pendingCases.length) {
+            const c = this.pendingCases.shift();
+            if (c) ev.push(c);
+        }
+        if (!ev.length && this.completedRallies > 2 && chance(0.05 + freq * 0.07)) {
+            const c = this.randomCase(chance(0.5) ? 'A' : 'B');
+            if (c) ev.push(c);
+        }
         // Automatic (regular) Libero replacements required by the new rotation
         ['A', 'B'].forEach(T => {
             const r = this.liberoNeed(T);
@@ -476,10 +561,11 @@
     Match.prototype.liberoNeed = function (T) {
         const t = this.teams[T];
         const L = t.libero;
-        if (t.out[L.num]) return null;
+        if (t.out[L.num] || L.inabile) return null;
         const serving = this.serving === T;
         if (L.on !== null) {
             const k = t.lineup.indexOf(L.on);
+            if ((this.isFront(k) || (k === 0 && serving)) && t.liberoFor === L.on) return this.injuredBackCase(T);
             if (this.isFront(k) || (k === 0 && serving)) {
                 return {
                     kind: 'libero',
@@ -552,7 +638,7 @@
         const onCourt = [0, 1, 2, 3, 4, 5].map(k => t.lineup[k]).filter(n => n !== t.libero.on);
         const lbl = t.def.label;
         const delayExp = t.delays ? 'delay_penalty' : 'delay_warning';
-        const irregular = chance(0.3 + this.opts.freq * 0.4);
+        const irregular = chance(0.3 + this.freqLevel() * 0.4);
         if (S.count >= MAX_SUBS) {
             const out = pick(onCourt);
             const inn = pick(t.reserves.filter(n => !S.reserveIn[n] && !S.reserveDone[n] && !t.out[n]).concat([0])) || 0;
@@ -675,7 +761,7 @@
     Match.prototype.conductEvent = function (T) {
         const t = this.teams[T];
         const onCourt = [0, 1, 2, 3, 4, 5].map(k => this.onCourt(T, k));
-        const bench = t.def.roster.filter(n => !onCourt.includes(n) && !t.out[n]);
+        const bench = t.roster.filter(n => !onCourt.includes(n) && !t.out[n]);
         const roll = Math.random();
         const level = roll < 0.45 ? 'minor' : roll < 0.78 ? 'rude' : roll < 0.93 ? 'offensive' : 'aggression';
         const c = pick(CONDUCT_CASES[level]);
@@ -711,6 +797,11 @@
     /** An event prepared at the start of the break may no longer make sense (e.g. after a penalty rotated the team). */
     Match.prototype.stillValid = function (e) {
         const t = this.teams[e.team];
+        if (e.kind === 'case') {
+            if (e.check && !e.check(this)) return false;
+            if (e.refresh) e.refresh(this);
+            return true;
+        }
         if (e.kind === 'libero' && e.regular && !e.exit) {
             const k = t.lineup.indexOf(e.out);
             return t.libero.on === null && k >= 0 && !this.isFront(k) && !(k === 0 && this.serving === e.team);
@@ -724,6 +815,7 @@
 
     /** Applies a break event after the decision (always the correct one, so the match stays consistent). */
     Match.prototype.applyBetween = function (e) {
+        if (e.kind === 'case') return this.applyCase(e);
         const t = this.teams[e.team];
         const exp = e.expected || (e.regular ? 'authorize' : null);
         const res = {point: null};
@@ -803,7 +895,19 @@
         // The Libero: the player he was replacing goes back on court; the Libero no longer plays
         if (who === L.num) {
             const back = L.on;
+            if (L.second != null) {
+                // Two Liberos: the second one replaces him directly (Rule 19.5)
+                const sec = L.second;
+                if (back != null) this.swapPos(T, L.num, sec);
+                L.former.push(L.num);
+                L.num = sec;
+                L.second = null;
+                L.lastRally = this.completedRallies;
+                return back != null ? {kind: 'libero2', inn: sec} : {kind: 'libero2bench', inn: sec};
+            }
+            if (back != null) this.swapPos(T, L.num, back);
             L.on = null;
+            L.inabile = true;
             return back != null ? {kind: 'libero', inn: back} : {kind: 'bench'};
         }
         const k = t.lineup.indexOf(who);
@@ -825,7 +929,7 @@
             return {kind, inn};
         }
         // Exceptional substitution: any player on the bench, except the Libero and the player he replaces
-        const benchPl = t.def.roster.filter(n => !onCourt.includes(n) && !t.out[n] && n !== L.num && n !== L.on);
+        const benchPl = t.roster.filter(n => !onCourt.includes(n) && !t.out[n] && !t.injured[n] && n !== L.num && n !== L.on && !L.former.includes(n));
         if (benchPl.length) {
             inn = pick(benchPl);
             t.lineup[k] = inn;
@@ -835,10 +939,349 @@
             return {kind: 'exceptional', inn};
         }
         // No substitution possible: the team is incomplete for the set (Rule 6.4.3)
+        this.incomplete(T);
+        return {kind: 'incomplete'};
+    };
+
+    // ======================================================================================
+    // Injuries and Libero re-designation (cases decided between two rallies)
+    // ======================================================================================
+
+    const INJURY_OPTIONS = {
+        regular: 'Sostituzione regolare',
+        exceptional: 'Sostituzione eccezionale',
+        libero_in: 'Entra il Libero al posto dell’infortunato',
+        recovery: 'Tempo di recupero di 3 minuti',
+        incomplete: 'Squadra incompleta: perde il set',
+    };
+    const REDESIGN_OPTIONS = {authorize: 'Autorizza la ridesignazione', reject: 'Respingi: non è consentita'};
+
+    const scoreTxt = M => 'sul punteggio di ' + M.score.A + '–' + M.score.B;
+
+    /** Bench players who can come in (not the Libero, the player he replaces, the injured or the expelled ones). */
+    Match.prototype.benchPlayers = function (T) {
+        const t = this.teams[T], L = t.libero;
+        return t.roster.filter(n => !t.lineup.includes(n) && !t.out[n] && !t.injured[n] && n !== L.num && n !== L.on && !L.former.includes(n));
+    };
+
+    /** The regular substitute of a player (Rule 15.6), or null when a regular substitution is not possible. */
+    Match.prototype.regularPartner = function (T, who) {
+        const t = this.teams[T], S = t.subs;
+        if (S.count >= MAX_SUBS) return null;
+        if (S.reserveIn[who] !== undefined) {
+            const st = S.reserveIn[who];
+            return !t.out[st] && !t.injured[st] ? st : null;
+        }
+        if (TEAM_DEF[T].lineup.includes(who) && !S.starterOut[who] && !S.starterBack[who]) {
+            const fresh = t.reserves.filter(n => !S.reserveIn[n] && !S.reserveDone[n] && !t.out[n] && !t.injured[n] && !t.lineup.includes(n) && n !== t.libero.num);
+            const same = fresh.filter(n => this.roleOf(T, n) === this.roleOf(T, who));
+            return same[0] || fresh[0] || null;
+        }
+        return null;
+    };
+
+    /**
+     * A player on court is injured and cannot go on (Rule 15.7, 17.1.2): regular substitution if possible, otherwise
+     * exceptional, otherwise the 3' recovery time (once per player), otherwise the team is incomplete (Rule 6.4.3).
+     */
+    Match.prototype.injuryCase = function (T, who, lead) {
+        const t = this.teams[T], L = t.libero, lbl = t.def.label;
+        if (who === L.num) return this.liberoInjuryCase(T);
+        if (!t.lineup.includes(who)) return null;
+        const c = {
+            kind: 'case', type: 'injury', team: T, who, title: 'Giocatore infortunato', options: INJURY_OPTIONS,
+            lead: lead || 'Il n. ' + who + ' della ' + lbl + ' è infortunato e non può continuare a giocare. ',
+            check: M => M.teams[T].lineup.includes(who),
+        };
+        // The right answer depends on the substitutions, the bench and the recovery time at the moment of the
+        // decision: worked out again just before the case is shown (stillValid)
+        c.refresh = M => {
+            const tt = M.teams[T], S = tt.subs;
+            const partner = M.regularPartner(T, who), bench = M.benchPlayers(T);
+            // Nobody on the bench, a back-row player and the Libero on the bench: the Libero may replace him
+            // (Casistica 19.8); he must leave again when he reaches the front row
+            const LL = tt.libero, k = tt.lineup.indexOf(who);
+            const liberoIn = k >= 0 && !M.isFront(k) && !(k === 0 && M.serving === T) && LL.on === null && !LL.inabile && !tt.out[LL.num];
+            const exp = partner != null ? 'regular' : bench.length ? 'exceptional' : liberoIn ? 'libero_in' : !tt.recovery[who] ? 'recovery' : 'incomplete';
+            Object.assign(c, {
+                expected: exp, partner, bench, comp: exp === 'incomplete' ? '1' : '2', sit: 'injury_' + exp,
+                text: c.lead + 'È in posizione ' + ['I', 'II', 'III', 'IV', 'V', 'VI'][k] + (M.isFront(k) ? ' (zona d’attacco)' : ' (zona di difesa)') +
+                    '; il Libero n. ' + LL.num + (LL.on === null ? ' è in panchina' : ' è in campo') + '. Sostituzioni della ' + lbl + ' nel set: ' + S.count + ' su ' + MAX_SUBS +
+                    (bench.length ? '; in panchina: ' + bench.join(', ') : '; nessun giocatore disponibile in panchina') +
+                    (tt.recovery[who] ? '; il n. ' + who + ' ha già avuto il tempo di recupero.' : '.'),
+            });
+            c.user = M.userDecides(c.comp);
+        };
+        c.refresh(this);
+        return c;
+    };
+
+    /**
+     * The Libero who replaced an injured back-row player has to leave the court (Casistica 19.8): the injured player
+     * comes back if he has recovered, otherwise the team is declared incomplete at once.
+     */
+    Match.prototype.injuredBackCase = function (T) {
+        const t = this.teams[T], L = t.libero, who = t.liberoFor, lbl = t.def.label;
+        const ok = chance(0.55);
+        return {
+            kind: 'case', type: 'injured_back', team: T, who, exit: true, comp: ok ? '2' : '1', sit: 'injury_libero_exit',
+            title: 'Il Libero deve uscire',
+            text: 'Con la rotazione il Libero n. ' + L.num + ' della ' + lbl + ', entrato al posto del n. ' + who + ' infortunato, deve lasciare il campo. In panchina non c’è nessuno che possa sostituire; il n. ' + who +
+                (ok ? ' dice di essersi ripreso e di poter giocare.' : ' non si è ripreso e non può giocare.'),
+            options: {back: 'Rientra il n. ' + who + ' al posto del Libero', recovery: 'Tempo di recupero di 3 minuti', incomplete: 'Squadra incompleta: perde il set'},
+            expected: ok ? 'back' : 'incomplete',
+            check: M => M.teams[T].libero.on === who,
+        };
+    };
+
+    /**
+     * The Libero is injured (Rule 19.4.1). On court, the player he replaced comes back at once, even without a
+     * completed rally in between (Rule 19.3.2.1, Casistica 19.12); then the coach may re-designate a new Libero.
+     */
+    Match.prototype.liberoInjuryCase = function (T) {
+        const t = this.teams[T], L = t.libero, lbl = t.def.label;
+        if (L.inabile || t.out[L.num]) return null;
+        if (L.second != null) return this.secondLiberoCase(T, L.on !== null ? 'court' : 'bench');
+        if (L.on === null) return this.redesignCase(T, 'declared');
+        const back = L.on;
+        // Since the Libero came in there may have been no completed rally (the one stopped for the injury is replayed)
+        const noRally = L.lastRally === this.completedRallies;
+        return {
+            kind: 'case', type: 'libero_injured', team: T, who: L.num, back, comp: '2', sit: 'libero_injured_court',
+            title: 'Libero infortunato',
+            text: 'Il Libero n. ' + L.num + ' della ' + lbl + ' si è infortunato e non può continuare; è in campo al posto del n. ' + back + '.' +
+                (noRally ? ' Da quando è entrato non c’è stata un’azione di gioco completata.' : ''),
+            options: {
+                back: 'Rientra subito il n. ' + back + ' (rimpiazzo)',
+                wait: 'Il rimpiazzo non è possibile: serve prima un’azione completata',
+                exceptional: 'Sostituzione eccezionale con un giocatore in panchina',
+            },
+            expected: 'back',
+            check: M => M.teams[T].libero.on === back && !M.teams[T].libero.inabile,
+        };
+    };
+
+    /**
+     * Team with two Liberos (Rule 19.4.3, 19.5; Casistica 19.14) whose active Libero becomes unable to play:
+     *  court: he is on court; the second Libero comes in directly in his place (allowed);
+     *  bench / expelled: the coach asks to re-designate a new Libero (not allowed: the team plays with the other one).
+     */
+    Match.prototype.secondLiberoCase = function (T, where, reason) {
+        const t = this.teams[T], L = t.libero, lbl = t.def.label;
+        if (L.second == null) return null;
+        const base = {kind: 'case', team: T, comp: '2', title: 'Squadra con due Libero', options: REDESIGN_OPTIONS};
+        if (where === 'court') {
+            const back = L.on;
+            return Object.assign(base, {
+                type: 'libero2_in', sit: 'libero2_replaces', expected: 'authorize', back, who: L.num,
+                options: {authorize: 'Autorizza: entra il secondo Libero', reject: 'Respingi: deve rientrare il n. ' + back},
+                text: 'Il Libero n. ' + L.num + ' della ' + lbl + ' si è infortunato ed è in campo al posto del n. ' + back + '. La ' + lbl + ' ha a referto due Libero: il secondo Libero, n. ' + L.second + ', si presenta nella zona di rimpiazzo per entrare direttamente al suo posto.',
+                check: M => M.teams[T].libero.on === back && M.teams[T].libero.second != null,
+            });
+        }
+        const fresh = t.reserves.filter(n => !t.lineup.includes(n) && !t.out[n] && !t.injured[n]);
+        const cand = pick(fresh.length ? fresh : t.roster.filter(n => !t.lineup.includes(n)));
+        if (cand == null) return null;
+        const why = reason || (where === 'expelled' ? 'è stato espulso' : chance(0.5) ? 'si è infortunato' : 'è dichiarato dall’allenatore inabile a giocare');
+        return Object.assign(base, {
+            type: 'libero2_switch', sit: 'libero2_no_redesign', expected: 'reject', cand, who: L.num,
+            text: 'Il Libero n. ' + L.num + ' della ' + lbl + ' ' + why + ' ed è in panchina. La ' + lbl + ' ha a referto due Libero (l’altro è il n. ' + L.second + '), ma l’allenatore chiede di ridesignare come Libero il n. ' + cand + ', che è in panchina.',
+            check: M => M.teams[T].libero.second != null && M.teams[T].libero.on === null,
+        });
+    };
+
+    /**
+     * Request to re-designate a new Libero (Rule 19.4.2, 19.5): allowed for any player not on court except the one
+     * replaced by the Libero, when the only Libero is (or is declared) unable to play. Variants:
+     *  declared / injured / expelled: the coach names a bench player (allowed);
+     *  court: the coach names a player who is on court (not allowed);
+     *  return: the former Libero, recovered, asks to play again (not allowed).
+     */
+    Match.prototype.redesignCase = function (T, why) {
+        const t = this.teams[T], L = t.libero, lbl = t.def.label, S = t.subs;
+        const fresh = t.reserves.filter(n => !S.reserveIn[n] && !S.reserveDone[n] && !t.out[n] && !t.injured[n] && !t.lineup.includes(n) && !L.former.includes(n) && n !== L.num);
+        const on = t.lineup.filter(n => n !== L.on);
+        const base = {kind: 'case', type: 'redesign', team: T, comp: '2', title: 'Ridesignazione del Libero', options: REDESIGN_OPTIONS};
+        if (why === 'return') {
+            const old = L.redesigned[L.redesigned.length - 1];
+            if (old == null) return null;
+            return Object.assign(base, {
+                sit: 'libero_return', expected: 'reject', old,
+                text: 'L’allenatore della ' + lbl + ' comunica al 2° arbitro che il n. ' + old + ', il Libero sostituito con la ridesignazione, si è ripreso: chiede che torni a giocare come Libero al posto del n. ' + L.num + '.',
+            });
+        }
+        if (why === 'court') {
+            const cand = pick(on.filter(n => n !== t.def.captain || chance(0.5)));
+            if (cand == null) return null;
+            return Object.assign(base, {
+                sit: 'libero_redesign_court', expected: 'reject', cand, why,
+                text: 'Il Libero n. ' + L.num + ' della ' + lbl + ' non può più giocare. L’allenatore chiede al 2° arbitro di ridesignare come nuovo Libero il n. ' + cand + ', che in questo momento è in campo.',
+                check: M => M.teams[T].lineup.includes(cand),
+            });
+        }
+        if (!fresh.length) return null;
+        const cand = pick(fresh);
+        const reason = why === 'expelled' ? 'è stato espulso' : why === 'injured' ? 'si è infortunato' : 'è dichiarato dall’allenatore inabile a giocare';
+        // A team that had two Liberos and has now lost the second one too may re-designate (Casistica 19.14)
+        const both = t.twoLiberos && L.second == null;
+        return Object.assign(base, {
+            sit: both ? 'libero2_both' : why === 'declared' ? 'libero_declared' : 'libero_redesign_ok', expected: 'authorize', cand, why,
+            text: 'Il Libero n. ' + L.num + ' della ' + lbl + ' ' + reason + ' ed è in panchina. ' +
+                (both ? 'La squadra aveva a referto due Libero, ma anche l’altro (n. ' + L.former.filter(n => n !== L.num).join(', ') + ') non può più giocare' : 'La squadra ha a referto un solo Libero') +
+                ': l’allenatore chiede al 2° arbitro di ridesignare come nuovo Libero il n. ' + cand + ', che è in panchina.',
+            check: M => !M.teams[T].lineup.includes(cand) && M.teams[T].libero.on === null,
+        });
+    };
+
+    /** An injury reported at a stop, or a Libero case, for the occasional events between two rallies. */
+    Match.prototype.randomCase = function (T) {
+        const t = this.teams[T], L = t.libero;
+        const r = Math.random();
+        // Libero cases: only with an active Libero, or a re-designated one
+        if (r < 0.15 && L.on === null && !L.inabile && !t.out[L.num]) return L.second != null ? this.secondLiberoCase(T, 'bench') : this.redesignCase(T, chance(0.6) ? 'declared' : 'court');
+        if (r < 0.22 && L.redesigned.length && !L.inabile) return this.redesignCase(T, 'return');
+        if (r < 0.32 && L.on !== null && !L.inabile) {
+            return this.liberoInjuryCase(T);
+        }
+        const on = t.lineup.filter(n => n !== L.on);
+        const who = pick(on);
+        return this.injuryCase(T, who, 'A gioco fermo il n. ' + who + ' della ' + t.def.label + ' zoppica vistosamente e chiede di uscire per infortunio. ');
+    };
+
+    /** Applies a case (always its correct outcome, so the match stays consistent). */
+    Match.prototype.applyCase = function (e) {
+        const T = e.team, t = this.teams[T], L = t.libero, S = t.subs;
+        const res = {point: null};
+        const exp = e.expected;
+        if (e.type === 'injury') {
+            t.notes.push('Infortunio del n. ' + e.who + ' (' + scoreTxt(this) + ')');
+            if (exp === 'regular') {
+                this.doSub(T, e.who, e.partner);
+                S.list[S.list.length - 1] += ' (infortunio)';
+                res.text = 'Sostituzione regolare per infortunio: entra il n. ' + e.partner + ', esce il n. ' + e.who + '.';
+                res.sub = {inn: e.partner, out: e.who};
+            } else if (exp === 'exceptional') {
+                const same = e.bench.filter(n => this.roleOf(T, n) === this.roleOf(T, e.who));
+                const inn = same[0] || e.bench[0];
+                const k = t.lineup.indexOf(e.who);
+                t.lineup[k] = inn;
+                t.injured[e.who] = true;
+                S.list.push(inn + ' ⇄ ' + e.who + ' (eccezionale, infortunio)');
+                S.exceptional = (S.exceptional || 0) + 1;
+                this.swapPos(T, e.who, inn);
+                t.notes.push('Sostituzione eccezionale: il n. ' + e.who + ' non può più rientrare');
+                res.text = 'Sostituzione eccezionale: entra il n. ' + inn + ', il n. ' + e.who + ' non può più prendere parte alla gara.';
+                res.sub = {inn, out: e.who};
+            } else if (exp === 'libero_in') {
+                // The Libero replaces the injured back-row player (Casistica 19.8)
+                L.on = e.who;
+                L.lastRally = this.completedRallies;
+                L.log.push(e.who + ' → L' + L.num + ' (infortunio)');
+                this.swapPos(T, e.who, L.num);
+                t.liberoFor = e.who;
+                res.text = 'Il Libero n. ' + L.num + ' entra al posto del n. ' + e.who + '. Quando arriverà in zona d’attacco dovrà rientrare il n. ' + e.who + ', se si è ripreso; altrimenti la squadra sarà incompleta.';
+            } else if (exp === 'recovery') {
+                t.recovery[e.who] = true;
+                res.recovery = true;
+                res.recovered = chance(0.6);
+                if (res.recovered) res.text = 'Tempo di recupero di 3 minuti: poi il n. ' + e.who + ' riprende a giocare.';
+                else {
+                    res.text = 'Tempo di recupero di 3 minuti: il n. ' + e.who + ' non è in grado di riprendere, la ' + t.def.label + ' è incompleta e perde il set.';
+                    this.incomplete(T);
+                }
+            } else {
+                res.text = 'La ' + t.def.label + ' non può schierare sei giocatori: è dichiarata incompleta e perde il set.';
+                this.incomplete(T);
+            }
+        }
+        if (e.type === 'injured_back') {
+            if (exp === 'back') {
+                this.swapPos(T, L.num, e.who);
+                L.on = null;
+                L.lastRally = this.completedRallies;
+                L.log.push('L' + L.num + ' → ' + e.who);
+                t.liberoFor = null;
+                res.text = 'Il n. ' + e.who + ' rientra al posto del Libero.';
+            } else {
+                res.text = 'Il n. ' + e.who + ' non può rientrare: la ' + t.def.label + ' è incompleta e perde il set.';
+                this.incomplete(T);
+            }
+        }
+        if (e.type === 'libero_injured') {
+            this.swapPos(T, L.num, e.back);
+            L.on = null;
+            L.inabile = true;
+            L.lastRally = this.completedRallies;
+            L.log.push('L' + L.num + ' → ' + e.back + ' (infortunio)');
+            t.notes.push('Infortunio del Libero n. ' + L.num + ' (' + scoreTxt(this) + ')');
+            res.text = 'Il n. ' + e.back + ' rientra subito al posto del Libero infortunato.';
+            // The coach does not have to re-designate at once (Casistica 19.2), but usually does
+            if (chance(0.75)) res.followUp = [this.redesignCase(T, chance(0.75) ? 'injured' : 'court')].filter(Boolean);
+        }
+        if (e.type === 'libero2_in') {
+            // The second Libero replaces the injured one directly; the team now has one Libero (Rule 19.4.3.1)
+            const old = L.num;
+            this.swapPos(T, old, L.second);
+            L.former.push(old);
+            L.num = L.second;
+            L.second = null;
+            L.lastRally = this.completedRallies;
+            L.log.push('L' + old + ' → L' + L.num + ' (infortunio)');
+            t.notes.push('Infortunio del Libero n. ' + old + ' (' + scoreTxt(this) + ')');
+            res.text = 'Il secondo Libero n. ' + L.num + ' entra al posto del n. ' + old + ': da ora la ' + t.def.label + ' gioca con un solo Libero.';
+            if (chance(0.3)) {
+                const fresh = t.reserves.filter(n => !t.lineup.includes(n) && !t.out[n] && !t.injured[n]);
+                if (fresh.length) res.followUp = [{
+                    kind: 'case', type: 'libero2_switch', team: T, comp: '2', title: 'Squadra con due Libero', options: REDESIGN_OPTIONS,
+                    sit: 'libero2_no_redesign', expected: 'reject', cand: pick(fresh), keep: true, who: old,
+                    text: 'Dopo l’ingresso del secondo Libero n. ' + L.num + ', l’allenatore della ' + t.def.label + ' chiede di ridesignare un nuovo Libero al posto del n. ' + old + ' infortunato, per avere di nuovo due Libero.',
+                }];
+            }
+        }
+        if (e.type === 'libero2_switch') {
+            // Re-designation refused: the team goes on with the remaining Libero
+            if (!e.keep && L.second != null) {
+                L.former.push(L.num);
+                L.log.push('Libero n. ' + L.num + ' inabile: resta il n. ' + L.second);
+                t.notes.push('Libero n. ' + L.num + ' inabile a giocare (' + scoreTxt(this) + ')');
+                L.num = L.second;
+                L.second = null;
+                L.inabile = false;
+            }
+            res.text = 'Ridesignazione respinta: la ' + t.def.label + ' gioca con il Libero rimanente, n. ' + L.num + '.';
+        }
+        if (e.type === 'redesign' && exp === 'authorize') {
+            if (!L.former.includes(L.num)) L.former.push(L.num);
+            L.redesigned.push(L.num);
+            const old = L.num;
+            L.num = e.cand;
+            L.on = null;
+            L.inabile = false;
+            // The re-designated Libero may come in at the next break (Rule 19.4.2.2)
+            L.lastRally = this.completedRallies - 1;
+            t.reserves = t.reserves.filter(n => n !== e.cand);
+            L.log.push('Ridesignazione: Libero n. ' + e.cand + ' (al posto del n. ' + old + ')');
+            t.notes.push('Ridesignazione del Libero: n. ' + e.cand + ' al posto del n. ' + old + ' (' + scoreTxt(this) + ')');
+            res.text = 'Il n. ' + e.cand + ' è il nuovo Libero della ' + t.def.label + ' per il resto della gara: va registrato nelle Osservazioni del referto.';
+        }
+        if (e.type === 'redesign' && exp === 'reject') {
+            res.text = e.sit === 'libero_return' ? 'Il n. ' + e.old + ' non può più rientrare in gioco.' : 'Ridesignazione respinta: il n. ' + e.cand + ' è in campo.';
+            // A team whose Libero cannot play and that named a player on court may then name a bench player
+            if (e.sit === 'libero_redesign_court' && chance(0.6)) res.followUp = [this.redesignCase(T, L.inabile ? 'injured' : 'declared')].filter(Boolean);
+        }
+        if (e.type === 'redesign' && e.why === 'declared' && exp === 'authorize') t.notes.push('Libero dichiarato inabile dall’allenatore');
+        (res.followUp || []).forEach(x => {
+            x.user = this.userDecides(x.comp);
+        });
+        return res;
+    };
+
+    /** The team cannot field six players: it is incomplete and loses the set (Rule 6.4.3). */
+    Match.prototype.incomplete = function (T) {
         const O = other(T);
         this.score[O] = Math.max(this.opts.target, this.score[T] + 2, this.score[O]);
+        this.teams[T].incomplete = true;
         this.over = true;
-        return {kind: 'incomplete'};
     };
 
     Match.prototype.doSub = function (T, out, inn) {
@@ -872,6 +1315,27 @@
     // ======================================================================================
     // Points and rotation
     // ======================================================================================
+
+    /** Decisive set (Rule 18.2.2): the teams change courts once, when the leading team reaches 8 points. */
+    Match.prototype.needsCourtChange = function () {
+        return !!this.opts.decisive && !this.courtsChanged && !this.over && Math.max(this.score.A, this.score.B) >= 8;
+    };
+
+    /**
+     * Change of courts: the teams swap halves keeping the same positions (local coordinates), so every position
+     * is mirrored through the centre of the court. Returns the positions before and after.
+     */
+    Match.prototype.changeCourts = function () {
+        const from = {}, to = {};
+        this.courtsChanged = true;
+        this.side = {A: -this.side.A, B: -this.side.B};
+        Object.keys(this.pos).forEach(k => {
+            const p = this.pos[k];
+            from[k] = {x: p.x, y: p.y};
+            this.pos[k] = to[k] = {x: -p.x, y: -p.y};
+        });
+        return {from, to};
+    };
 
     Match.prototype.addPoint = function (T) {
         this.score[T]++;
@@ -914,6 +1378,11 @@
         add('antenna', 0.5);
         add('attack_serve', 0.4);
         add('block_serve', 0.4);
+        add('serve_toss', 0.45);
+        add('screening', 0.4);
+        add('backboard', 0.45);
+        add('injury', 0.4);
+        add('interference', 0.35);
         if (o.aids) {
             add('catch', 0.8);
             add('double_contact', 0.8);
@@ -921,13 +1390,13 @@
             add('touched_out', 0.9);
         }
         // Faults (and errors that end the rally) follow the players' fault-proneness; tricky legal situations do not
-        const legal = ['pos_serving', 'block_plus_three', 'double_first', 'no_fault_close', 'touched_out', 'back_block_try'];
+        const legal = ['pos_serving', 'block_plus_three', 'double_first', 'no_fault_close', 'touched_out', 'back_block_try', 'backboard', 'injury', 'interference'];
         const m = this.foulLevel();
         sits.forEach(x => {
             if (!legal.includes(x[0])) x[1] *= m;
         });
         let sit = null;
-        if (chance(Math.min(0.9, o.freq * (0.55 + 0.45 * Math.min(m, 1.6))))) {
+        if (chance(Math.min(0.9, this.freqLevel() * (0.55 + 0.45 * Math.min(m, 1.6))))) {
             // Avoid repeating the same situation too often
             const total = sits.reduce((s, x) => s + x[1] / (1 + (this.lastSit[x[0]] || 0)), 0);
             let r = Math.random() * total;
@@ -953,6 +1422,9 @@
         const R = {
             plan, serving: sv, receiving: rc, keys: {}, moves: {}, ball: [], events: [], faults: [], slow: [],
             formations: {}, natural: null, endT: 0, holder: null, label: {},
+            // Sides of the teams during this rally (they change at the 8th point of the decisive set: replays of
+            // earlier rallies keep the sides they were played with)
+            side: {A: this.side.A, B: this.side.B},
         };
         let sit = plan.sit;
         // Libero situations need the receiving team's Libero on court
@@ -1061,7 +1533,7 @@
         R.server = {team: sv, num: server};
 
         // Base defensive/attacking positions after the service
-        const base = (T, k) => M.opts.formations === 'pro' ? M.proBase(T, k) : [[6.6, -2.9], [1.1, -2.9], [1.1, 0], [1.1, 2.9], [6.6, 2.9], [7.0, 0]][k];
+        const base = (T, k) => M.proForms() ? M.proBase(T, k) : [[6.6, -2.9], [1.1, -2.9], [1.1, 0], [1.1, 2.9], [6.6, 2.9], [7.0, 0]][k];
         const nAt = (T, k) => M.onCourt(T, k);
         const kOf = (T, n) => players[T].indexOf(n);
 
@@ -1082,8 +1554,36 @@
         const hand = M.w(sv, sd - 0.25, sl - 0.25);
         const handP = [hand[0], hand[1], 2.75];
         R.holder = {team: sv, num: server, until: tHit - 0.75};
-        // Toss
-        ball(tHit - 0.75, tHit, [hand[0], hand[1], 1.3], handP, 1.3);
+        if (sit === 'serve_toss' && chance(0.5)) {
+            // The ball is tossed but not hit: it falls to the floor next to the server (Indicazioni tecniche 4.3.4)
+            const tr = track(keyOf(sv, server));
+            tr.pose = tr.pose.filter(q => q.t < tHit - 0.1);
+            tr.z = [];
+            pose(sv, server, tHit - 0.1, 'stand');
+            const fl = M.w(sv, sd - 0.55, sl - 0.35);
+            const tFloor = tHit + 0.45;
+            ball(tHit - 0.75, tFloor, [hand[0], hand[1], 1.3], [fl[0], fl[1], BALL_R], 1.65);
+            ev({t: tFloor, kind: 'land', x: fl[0], y: fl[1]});
+            fault({
+                t: tFloor, key: 'serve_toss', team: sv, comp: '1', sit,
+                text: 'Il n. ' + server + ' lancia la palla per il servizio, poi non la colpisce e la lascia cadere a terra.'
+            });
+            R.tossDrop = true;
+            R.endT = tFloor + 1.0;
+            return this.finishRally(R);
+        }
+        if (sit === 'serve_toss') {
+            // Served straight from the hand: the ball is never tossed or released (Rule 12.4.1)
+            R.holder = {team: sv, num: server, until: tHit};
+            ball(tHit - 0.05, tHit, [hand[0], hand[1], 1.35], [hand[0], hand[1], 1.45], 0);
+            fault({
+                t: tHit, key: 'serve_toss', team: sv, comp: '1', sit,
+                text: 'Il n. ' + server + ' colpisce la palla tenendola in mano, senza lanciarla né lasciarla.'
+            });
+        } else {
+            // Toss
+            ball(tHit - 0.75, tHit, [hand[0], hand[1], 1.3], handP, 1.3);
+        }
         ev({t: tHit, kind: 'contact', team: sv, num: server, what: 'serve'});
         if (sit === 'serve_8s') fault({
             t: 8.0,
@@ -1109,6 +1609,47 @@
             sit,
             text: 'Il n. ' + server + ' ha servito prima del fischio di autorizzazione.'
         });
+        if (sit === 'screening') {
+            // Screening (Rule 12.5.2): the serving team hides both the hit and the flight of the ball.
+            //  individual: one player near the net, on the line of the service, waves his arms, moves sideways and
+            //  jumps during the service (raising the hands above the head is forbidden, Rule 12.5.3);
+            //  group: two or three players stand grouped shoulder to shoulder on that line (even without moving)
+            const fr = [1, 2, 3].map(k => nAt(sv, k)).filter(n => n !== server);
+            const individual = chance(0.5);
+            const lbl = M.teams[sv].def.label;
+            let nums;
+            if (individual) {
+                const n = fr[Math.floor(Math.random() * fr.length)];
+                const l = clamp(sl * 0.85, -4.0, 4.0);
+                at(sv, n, tHit - 1.6, 1.1, l, 'walk');
+                at(sv, n, tHit - 1.0, 1.1, l - 0.4, 'block');
+                at(sv, n, tHit - 0.55, 1.1, l + 0.4, 'block');
+                at(sv, n, tHit - 0.1, 1.1, l - 0.2, 'block');
+                at(sv, n, tHit + 0.2, 1.1, l + 0.3, 'block');
+                jump(sv, n, tHit - 0.65, 0.3, 0.5);
+                jump(sv, n, tHit - 0.05, 0.4, 0.6);
+                nums = [n];
+                fault({
+                    t: tHit, key: 'screening', team: sv, comp: '1', sit: 'screening_individual',
+                    text: 'Al servizio il n. ' + n + ' della ' + lbl + ', davanti al giocatore al servizio vicino alla rete, agita le braccia sopra la testa, si sposta lateralmente e salta: nasconde sia il colpo sia la traiettoria della palla (velo individuale).'
+                });
+            } else {
+                nums = fr.slice(0, chance(0.6) ? 3 : 2);
+                const l0 = clamp(sl * 0.8, -3.6, 3.6);
+                nums.forEach((n, i) => {
+                    const l = clamp(l0 + (i - (nums.length - 1) / 2) * 0.42, -4.2, 4.2);
+                    at(sv, n, tHit - 1.8, 2.2, l, 'walk');
+                    at(sv, n, tHit - 1.2, 2.2, l, 'stand');
+                    at(sv, n, tHit + 0.15, 2.2, l, 'stand');
+                });
+                fault({
+                    t: tHit, key: 'screening', team: sv, comp: '1', sit: 'screening_group',
+                    text: 'Al servizio i n. ' + nums.join(', ') + ' della ' + lbl + ' stanno raggruppati, spalla a spalla, sulla linea tra il giocatore al servizio e la rete: insieme nascondono sia il colpo sia la traiettoria della palla (velo collettivo).'
+                });
+            }
+            R.screen = {team: sv, nums, kind: individual ? 'individual' : 'group'};
+            R.slow.push(tHit - 0.2);
+        }
         if (R.posFault) {
             const pf = R.posFault;
             if (pf.team === sv) {
@@ -1134,7 +1675,7 @@
                     continue;
                 }
                 const b = base(T, k);
-                at(T, n, tHit + 0.25, forms[T][k].d, forms[T][k].l, 'ready');
+                if (!(R.screen && R.screen.team === T && R.screen.nums.includes(n))) at(T, n, tHit + 0.25, forms[T][k].d, forms[T][k].l, 'ready');
                 at(T, n, tHit + 1.4, T === rc && !M.isFront(k) ? forms[T][k].d * 0.4 + b[0] * 0.6 : b[0], T === rc && !M.isFront(k) ? forms[T][k].l * 0.5 + b[1] * 0.5 : b[1], 'ready');
             }
         });
@@ -1144,7 +1685,7 @@
         const serveOut = !sit && chance(0.06);
         const ace = !sit && !serveOut && chance(0.05);
         // Receiver: a back-row non-setter (or the Libero), close to where the serve lands
-        const recvCands = [0, 4, 5].map(k => nAt(rc, k)).filter(n => M.roleOf(rc, n) !== 'S' && !(M.opts.formations === 'pro' && M.roleOf(rc, n) === 'O') && !((sit === 'libero_attack' || sit === 'libero_set') && M.roleOf(rc, n) === 'L'));
+        const recvCands = [0, 4, 5].map(k => nAt(rc, k)).filter(n => M.roleOf(rc, n) !== 'S' && !(M.proForms() && M.roleOf(rc, n) === 'O') && !((sit === 'libero_attack' || sit === 'libero_set') && M.roleOf(rc, n) === 'L'));
         let receiver = pick(recvCands.length ? recvCands : [0, 4, 5].map(k => nAt(rc, k)).filter(n => M.roleOf(rc, n) !== 'S'));
         // If only the Libero can receive, the Libero situations give way to a normal rally
         if ((sit === 'libero_attack' || sit === 'libero_set') && M.roleOf(rc, receiver) === 'L') sit = plan.sit = null;
@@ -1224,7 +1765,7 @@
         }
         const rp = M.w(rc, rPoint.d, rPoint.l);
         t += flight;
-        ball(tHit, t, handP, [rp[0], rp[1], 0.75], 1.7);
+        ball(tHit, t, sit === 'serve_toss' ? [hand[0], hand[1], 1.45] : handP, [rp[0], rp[1], 0.75], sit === 'serve_toss' ? 2.3 : 1.7);
         at(rc, receiver, t - 0.15, rPoint.d, rPoint.l, 'pass');
         at(rc, receiver, t + 0.3, rPoint.d, rPoint.l, 'pass');
         ev({t, kind: 'contact', team: rc, num: receiver, what: 'reception'});
@@ -1253,6 +1794,23 @@
                     team: T,
                     text: 'Il n. ' + firstBy + ' tocca la palla due volte in ricezione, nella stessa azione.'
                 };
+            }
+            if (injectHere && s === 'backboard' && T === rc) {
+                // The reception goes out of the court and hits a basketball backboard. Behind the receiving team's own
+                // end line the last touch is of the team on that side: ball touched; over the net, behind the servers'
+                // end line, the last touch is of the team on the other side: ball out (Indicazioni tecniche 4.3.12)
+                const over = chance(0.5);
+                const side = M.side[over ? sv : rc];
+                const bp = [side * (BOARD.x - 0.05), rnd(-BOARD.w * 0.7, BOARD.w * 0.7), rnd(BOARD.z0 + 0.2, BOARD.z1 - 0.15)];
+                const tB = touchT + rnd(1.1, 1.4);
+                ball(touchT, tB, touchP, bp, over ? 2.6 : 2.2);
+                const fl = [side * (BOARD.x - rnd(0.6, 1.2)), bp[1] + rnd(-0.6, 0.6), BALL_R];
+                ball(tB, tB + 0.7, bp, fl, 0.15);
+                ev({t: tB, kind: 'object', x: bp[0], y: bp[1], z: bp[2]});
+                ev({t: tB + 0.7, kind: 'land', x: fl[0], y: fl[1]});
+                R.natural = {t: tB, key: over ? 'out' : 'touched_out', team: rc, board: true, over};
+                R.endT = tB + 1.1;
+                return this.finishRally(R);
             }
             if (injectHere && s === 'under_net') {
                 // The first touch sends the ball completely under the net, into the opponents' court
@@ -1680,6 +2238,69 @@
         return this.finishRally(R);
     };
 
+    /**
+     * Injury during the rally (Rule 17.1.1): a player who no longer touches the ball falls and stays on the floor.
+     * The referee must stop the game at once; the rally is replayed.
+     */
+    Match.prototype.addInjury = function (R) {
+        const rec = R.events.find(e => e.kind === 'contact' && e.what === 'reception');
+        if (!rec) return;
+        const end = R.natural ? R.natural.t : R.endT;
+        const t0 = rec.t + 0.5, t1 = Math.min(end - 0.6, rec.t + 2.6);
+        if (t1 <= t0) return;
+        const tF = rnd(t0, t1);
+        const cands = Object.keys(R.keys).filter(k => {
+            const {team, num} = R.keys[k];
+            if (team === R.server.team && num === R.server.num) return false;
+            return !R.events.some(e => e.kind === 'contact' && e.team === team && e.num === num && e.t > tF - 0.4);
+        });
+        if (!cands.length) return;
+        const key = pick(cands), who = R.keys[key];
+        const at = this.playerAt(R, key, tF);
+        const tr = R.moves[key];
+        tr.p = tr.p.filter(q => q.t < tF).concat([{t: tF, x: at.x, y: at.y}]);
+        tr.pose = tr.pose.filter(q => q.t < tF).concat([{t: tF, pose: 'walk'}, {t: tF + 0.25, pose: 'hurt'}]);
+        tr.z = tr.z.filter(q => q.t < tF - 0.5);
+        R.injury = {team: who.team, num: who.num, t: tF + 0.25};
+        const lib = who.num === this.teams[who.team].libero.num;
+        R.faults.push({
+            t: tF + 0.3, key: 'injury', team: who.team, comp: 'both', sit: 'injury',
+            text: (lib ? 'Il Libero n. ' : 'Il n. ') + who.num + ' della ' + this.teams[who.team].def.label + ' si fa male, cade e resta a terra mentre la palla è ancora in gioco.'
+        });
+        R.slow.push(tF);
+    };
+
+    /** Interference from outside (Rule 17.2): a ball from another court rolls into the playing court during the rally. */
+    Match.prototype.addInterference = function (R) {
+        const rec = R.events.find(e => e.kind === 'contact' && e.what === 'reception');
+        if (!rec) return;
+        const end = R.natural ? R.natural.t : R.endT;
+        const tIn = rnd(rec.t + 0.6, Math.max(rec.t + 0.7, Math.min(end - 0.4, rec.t + 2.4)));
+        const sy = chance(0.5) ? 1 : -1, x = rnd(-7, 7), x2 = x + rnd(-2, 2);
+        const p0 = [x - rnd(-1, 1), sy * 7.2, BALL_R], p1 = [x, sy * 4.5, BALL_R], p2 = [x2, sy * rnd(0.5, 2.5), BALL_R];
+        R.extra = [{t0: tIn - 1.1, t1: tIn, p0, p1, h: 0.25}, {t0: tIn, t1: tIn + 1.4, p0: p1, p1: p2, h: 0}];
+        R.faults.push({
+            t: tIn, key: 'interference', team: null, comp: 'both', sit: 'interference',
+            text: 'Durante l’azione un pallone proveniente da un altro campo entra nel terreno di gioco.'
+        });
+    };
+
+    /** The ball from outside (interference) at time t, or null. */
+    Match.prototype.extraBallAt = function (R, t) {
+        const segs = R.extra;
+        if (!segs || !segs.length || t < segs[0].t0) return null;
+        let seg = segs.find(q => t >= q.t0 && t <= q.t1);
+        let u = seg ? (t - seg.t0) / Math.max(1e-6, seg.t1 - seg.t0) : 1;
+        if (!seg) seg = segs[segs.length - 1];
+        return {
+            x: seg.p0[0] + (seg.p1[0] - seg.p0[0]) * u,
+            y: seg.p0[1] + (seg.p1[1] - seg.p0[1]) * u,
+            z: seg.p0[2] + (seg.p1[2] - seg.p0[2]) * u + 4 * seg.h * u * (1 - u),
+            spin: t * 8,
+            color: '#e9edf3'
+        };
+    };
+
     /** A landing point outside the court of `team` (behind the end line or beyond a side line). */
     Match.prototype.outPoint = function (team, wide) {
         if (chance(0.5) || wide) {
@@ -1705,6 +2326,8 @@
     };
 
     Match.prototype.finishRally = function (R) {
+        if (R.plan.sit === 'injury') this.addInjury(R);
+        if (R.plan.sit === 'interference') this.addInterference(R);
         R.faults.sort((a, b) => a.t - b.t);
         R.events.sort((a, b) => a.t - b.t);
         R.ball.sort((a, b) => a.t0 - b.t0);
@@ -1812,7 +2435,7 @@
         if (tr.wrongWhistle) return {key: 'no_fault', point: null};
         if (tr.fault) {
             const f = tr.fault;
-            if (f.key === 'serve_early') return {key: 'serve_early', point: null};
+            if (REPLAY_KEYS.includes(f.key)) return {key: f.key, point: null};
             return {key: f.key, point: other(f.team)};
         }
         const n = tr.natural;
@@ -1841,6 +2464,8 @@
         REQUEST_DECISIONS,
         CONDUCT_DECISIONS,
         COMPETENCE,
+        REPLAY_KEYS,
+        BOARD,
         NET_H,
         BALL_R,
         other

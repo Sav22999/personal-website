@@ -329,7 +329,7 @@ let chatbotLoading = null;
 function openChatbot() {
     if (!chatbotLoading) chatbotLoading = new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = 'assets/chatbot.js?v=4.1.1-22';
+        s.src = 'assets/chatbot.js?v=4.3.0-1';
         s.onload = resolve;
         s.onerror = reject;
         document.head.appendChild(s);
@@ -2932,7 +2932,65 @@ if (!location.hash) history.replaceState(null, '', '#quiz');
             '<button type="button" class="profile-stat" data-go="' + go + '"><span class="scoreboard">' + v + '</span><small>' + l + '</small></button>').join('');
         $('profile-perms').innerHTML = ROLE_PERMS.filter(([lvl]) => user.permissions >= lvl).map(([, t]) => '<li>' + t + '</li>').join('');
         $('profile-admin-link').hidden = !user.canEdit;
+        renderSignInWays();
     };
+
+    // Ways to sign in: password (the first one for whoever signs in only with SavAccount) and SavAccount
+    function renderSignInWays() {
+        const first = user.hasPassword === false;
+        $('pw-open').textContent = first ? 'Scegli una password' : 'Cambia password';
+        $('pw-closed-hint').textContent = first
+            ? 'Accedi con SavAccount. Scegli una password per accedere anche con email e password: almeno 10 caratteri, con tre tipi tra minuscole, maiuscole, numeri e simboli.'
+            : 'La nuova password deve avere almeno 10 caratteri, con tre tipi tra minuscole, maiuscole, numeri e simboli.';
+        $('pw-current-field').hidden = first;
+        $('pw-current').required = !first;
+        // The section shows when SavAccount is available, or when the account is already linked (to unlink it)
+        $('profile-sav').hidden = !(window.APP_SAV || user.savLinked);
+        $('sav-error').hidden = true;
+        $('sav-state').textContent = user.savLinked ? 'Collegato' : 'Non collegato';
+        $('sav-hint').textContent = user.savLinked
+            ? (user.hasPassword === false ? 'Per scollegarlo scegli prima una password: il tuo account deve avere almeno un modo per accedere.' : 'Puoi accedere sia con SavAccount sia con email e password.')
+            : 'Dopo averlo collegato potrai accedere con un tocco su «Continua con SavAccount».';
+        $('sav-connect').hidden = !!user.savLinked || !window.APP_SAV;
+        $('sav-unlink').hidden = !user.savLinked;
+        $('sav-unlink').disabled = user.hasPassword === false;
+    }
+
+    function savError(text) {
+        $('sav-error').textContent = text;
+        $('sav-error').hidden = !text;
+    }
+
+    $('sav-connect').addEventListener('click', async e => {
+        const btn = e.currentTarget;   // read before any await: afterwards it is null
+        savError('');
+        try {
+            await Store.flush();
+        } catch (ex) {
+        }
+        try {
+            await window.FischiettoSav.start('connect', btn);
+        } catch (ex) {
+            savError(ex.message);
+        }
+    });
+    $('sav-unlink').addEventListener('click', async e => {
+        const btn = e.currentTarget;   // read before any await: afterwards it is null
+        savError('');
+        const ok = await showModal('Scollegare SavAccount?', 'Non potrai più accedere a Fischietto con SavAccount: continuerai ad accedere con email e password. Puoi ricollegarlo quando vuoi.', 'Scollega');
+        if (!ok) return;
+        btn.disabled = true;
+        try {
+            const res = await Api.post('auth.sav.unlink', {});
+            Object.assign(user, res.user);
+            renderSignInWays();
+            showToast('SavAccount scollegato');
+        } catch (ex) {
+            savError(ex.message);
+        } finally {
+            btn.disabled = user.hasPassword === false;
+        }
+    });
 
     $('profile-stats').addEventListener('click', e => {
         const b = e.target.closest('[data-go]');
@@ -2951,7 +3009,7 @@ if (!location.hash) history.replaceState(null, '', '#quiz');
         $('password-form').hidden = !open;
         $('pw-closed').hidden = open;
         if (open) {
-            setTimeout(() => $('pw-current').focus(), 0);
+            setTimeout(() => (user.hasPassword === false ? $('pw-new') : $('pw-current')).focus(), 0);
         } else {
             $('password-form').reset();
             $('password-error').hidden = true;
@@ -3037,7 +3095,7 @@ if (!location.hash) history.replaceState(null, '', '#quiz');
         const current = $('pw-current').value;
         const next = $('pw-new').value;
         pwError.hidden = true;
-        if (!current) {
+        if (!current && user.hasPassword !== false) {
             pwError.textContent = 'Inserisci la password attuale.';
             pwError.hidden = false;
             return;
@@ -3056,9 +3114,12 @@ if (!location.hash) history.replaceState(null, '', '#quiz');
         const btn = $('password-save');
         btn.disabled = true;
         try {
-            await Api.post('auth.password', {current, new: next});
+            const res = await Api.post('auth.password', {current, new: next});
+            const wasFirst = user.hasPassword === false;
+            Object.assign(user, res.user);
             setPwOpen(false);
-            showToast('Password cambiata');
+            renderSignInWays();
+            showToast(wasFirst ? 'Password scelta: ora puoi accedere anche con email e password' : 'Password cambiata');
         } catch (err) {
             pwError.textContent = err.message;
             pwError.hidden = false;

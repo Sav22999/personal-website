@@ -10,8 +10,8 @@
     <link href="assets/icons/icon-32.png" rel="icon" sizes="32x32" type="image/png">
     <link href="assets/icons/apple-touch-icon.png" rel="apple-touch-icon">
     <link href="manifest.webmanifest" rel="manifest">
-    <link href="assets/app.css?v=4.1.1-22" rel="stylesheet">
-    <link href="assets/sim/sim.css?v=4.1.1-22" rel="stylesheet">
+    <link href="assets/app.css?v=4.3.0-1" rel="stylesheet">
+    <link href="assets/sim/sim.css?v=4.3.0-1" rel="stylesheet">
     <script>
         try {
             var t = localStorage.getItem('fipav-theme');
@@ -62,6 +62,14 @@
                     <path d="M3 3v5h5M12 7v5l3 2"/>
                 </svg>
                 <span>Cronologia</span>
+            </button>
+            <button class="sim-chip" id="btn-tip" title="Schema delle rotazioni (S)">
+                <svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                     viewBox="0 0 24 24" width="16">
+                    <rect height="16" rx="2" width="18" x="3" y="4"/>
+                    <path d="M3 12h18M9 4v16M15 4v16"/>
+                </svg>
+                <span>Schema</span>
             </button>
             <button class="sim-chip" id="btn-help" title="Aiuto (H)">
                 <svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -121,35 +129,52 @@
                     <div class="segmented" id="opt-target">
                         <button data-v="15" type="button">Set a 15</button>
                         <button class="active" data-v="25" type="button">Set a 25</button>
+                        <button data-v="tb" title="Set decisivo (tie-break): a 15 punti, con il cambio dei campi a 8 e la fine della gara" type="button">Set decisivo</button>
                     </div>
+                </div>
+                <div class="sim-opt">
+                    <span class="sim-opt-label">Giocatori a referto</span>
+                    <div class="segmented" id="opt-roster">
+                        <button class="active" data-v="full" type="button">12 + Libero</button>
+                        <button data-v="short" type="button">8 + Libero</button>
+                        <button data-v="min" type="button">6 + Libero</button>
+                    </div>
+                    <small class="sim-opt-hint">Con pochi giocatori in panchina, infortuni ed espulsioni portano a sostituzioni eccezionali, al tempo di recupero e alla squadra incompleta. Non si cambia a partita iniziata.</small>
                 </div>
                 <div class="sim-opt">
                     <span class="sim-opt-label">Situazioni da regolamento</span>
                     <div class="segmented" id="opt-freq">
+                        <button class="active" data-v="auto" type="button">Auto</button>
                         <button data-v="0.3" type="button">Poche</button>
-                        <button class="active" data-v="0.45" type="button">Normali</button>
+                        <button data-v="0.45" type="button">Normali</button>
                         <button data-v="0.65" type="button">Tante</button>
                     </div>
                 </div>
                 <div class="sim-opt">
                     <span class="sim-opt-label">Fallosità dei giocatori</span>
                     <div class="segmented" id="opt-fouls">
+                        <button class="active" data-v="auto" type="button">Auto</button>
                         <button data-v="0" type="button">Nessuna</button>
                         <button data-v="0.4" type="button">Bassa</button>
-                        <button class="active" data-v="1" type="button">Media</button>
+                        <button data-v="1" type="button">Media</button>
                         <button data-v="1.7" type="button">Alta</button>
                     </div>
-                    <small class="sim-opt-hint">Quanto spesso i giocatori commettono falli durante il gioco.</small>
+                    <small class="sim-opt-hint">Quanto spesso i giocatori commettono falli durante il gioco. Auto parte da
+                        media e si adatta a te: più decidi bene e più falli vedi, se sbagli diminuiscono per farti
+                        concentrare. Lo stesso vale per Auto nelle situazioni da regolamento.</small>
                 </div>
                 <div class="sim-opt">
                     <span class="sim-opt-label">Posizioni delle squadre</span>
                     <div class="segmented" id="opt-forms">
-                        <button class="active" data-v="easy" type="button">Semplici</button>
+                        <button class="active" data-v="auto" type="button">Auto</button>
+                        <button data-v="easy" type="button">Semplici</button>
                         <button data-v="pro" type="button">Realistiche</button>
                     </div>
                     <small class="sim-opt-hint">Semplici: ognuno nella sua zona, ben distanziato. Realistiche:
                         formazioni di ricezione come in una partita vera (palleggiatore che si nasconde a rete,
-                        giocatori sovrapposti al limite, ricezione a tre) e cambi di posizione dopo il servizio.</small>
+                        giocatori sovrapposti al limite, ricezione a tre) e cambi di posizione dopo il servizio. Auto:
+                        semplici all’inizio, realistiche dopo tre decisioni giuste di fila sulle posizioni, di nuovo
+                        semplici dopo un errore.</small>
                 </div>
                 <div class="sim-opt">
                     <span class="sim-opt-label">Condotta scorretta</span>
@@ -190,13 +215,15 @@
                 <div class="sim-opt">
                     <span class="sim-opt-label">Grafica</span>
                     <div class="segmented" id="opt-graphics">
-                        <button class="active" data-v="high" type="button">Dettagliata</button>
+                        <button class="active" data-v="auto" type="button">Auto</button>
+                        <button data-v="high" type="button">Dettagliata</button>
                         <button data-v="medium" type="button">Normale</button>
                         <button data-v="low" type="button">Semplice</button>
                     </div>
                     <small class="sim-opt-hint">Dettagliata: palazzetto con pubblico, luci e ombre morbide. Normale:
                         tribune vuote, senza luce sul campo, ombre semplici. Semplice: solo campo e persone, con meno
-                        dettagli e a risoluzione ridotta; la più leggera, per telefoni e computer lenti.</small>
+                        dettagli e a risoluzione ridotta; la più leggera, per telefoni e computer lenti. Auto parte da
+                        Dettagliata e scende da sola se il dispositivo non riesce a mostrare un’animazione fluida.</small>
                 </div>
                 <label class="toggle-row">
                     <input checked id="opt-aids" type="checkbox">
@@ -237,7 +264,28 @@
 
             <div class="sim-start-row">
                 <button class="btn btn-primary btn-lg" id="btn-start">Inizia la partita</button>
+                <button class="btn btn-ghost btn-lg" id="btn-signals" type="button">Segnaletica ufficiale</button>
                 <span class="form-hint">Comandi da tastiera: <kbd>Spazio</kbd> fischia · <kbd>Invio</kbd> autorizza il servizio · <kbd>←</kbd> <kbd>→</kbd> spostati · <kbd>P</kbd> pausa · <kbd>V</kbd> vista · <kbd>R</kbd> referto · <kbd>H</kbd> aiuto</span>
+            </div>
+        </section>
+
+        <section class="sim-card pm-card">
+            <h2 class="sim-h2">Prima della gara</h2>
+            <p class="sim-lead">Esercitati su quello che succede prima del primo fischio: il protocollo di gara e i controlli di
+                documenti e campo.</p>
+            <div class="pm-launch">
+                <button class="pm-mode" id="btn-protocol" type="button"><strong>Protocollo di gara</strong><span>La sequenza ufficiale minuto per minuto: ripasso, verifica o a tempo reale.</span></button>
+                <button class="pm-mode" id="btn-checks" type="button"><strong>Controlli pre-gara</strong><span>Omologa del campo, CAMP3, CAMPRISOC, TEC1, ATL2, DIR1, tessera del segnapunti, riconoscimento.</span></button>
+            </div>
+        </section>
+
+        <section class="sim-card pm-card">
+            <h2 class="sim-h2">Formazioni e seconda linea</h2>
+            <p class="sim-lead">Sapere sempre chi è in prima e chi in seconda linea, anche mentre le squadre ruotano e si
+                spostano dopo il servizio, per riconoscere l’attacco irregolare del difensore.</p>
+            <div class="pm-launch">
+                <button class="pm-mode" id="btn-fz-learn" type="button"><strong>Impara passo passo</strong><span>Undici trucchi, uno alla volta: ogni trucco spiegato e subito provato su un campo.</span></button>
+                <button class="pm-mode" id="btn-fz-train" type="button"><strong>Allenamento rilevazione formazione</strong><span>Guarda la squadra al servizio, segui gli spostamenti e decidi: chi attacca è in seconda linea? È fallo?</span></button>
             </div>
         </section>
 
@@ -291,6 +339,14 @@
                 <span>B</span></button>
         </div>
         <!-- Starting line-up slip ("tagliando della formazione iniziale") of a team -->
+        <!-- Rotation scheme (button «Schema»): where each player stands in the rotation, P1-P6 from the setter -->
+        <div aria-label="Schema delle rotazioni" class="tip-card" hidden id="tip-card" role="dialog">
+            <div class="tip-head"><strong>Schema delle rotazioni</strong>
+                <button aria-label="Chiudi lo schema" class="tip-x" id="tip-close" type="button">✕</button></div>
+            <div class="tip-teams" id="tip-teams"></div>
+            <details class="tip-more" id="tip-more"><summary>Come si legge</summary><p class="tip-rules" id="tip-rules"></p></details>
+        </div>
+
         <div aria-labelledby="slip-title" class="slip-card" hidden id="slip-card" role="dialog">
             <div class="slip-head">
                 <div><small>Formazione iniziale</small><h4 id="slip-title"></h4></div>
@@ -480,6 +536,72 @@
     </div>
 </div>
 
+<!-- Official signals: review of every signal, animated -->
+<div class="modal-overlay sim-modal" hidden id="signals-modal">
+    <div aria-labelledby="signals-title" aria-modal="true" class="modal-box sig-box" role="dialog">
+        <div class="sig-head">
+            <h3 class="modal-title" id="signals-title">Segnaletica ufficiale</h3>
+            <button aria-label="Chiudi" class="sig-x" id="signals-close" type="button">
+                <svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" viewBox="0 0 24 24" width="20">
+                    <path d="M6 6l12 12M18 6L6 18"/>
+                </svg>
+            </button>
+        </div>
+        <p class="modal-text sig-intro">I gesti degli arbitri (Regole di gioco, figura 11) e quelli delle Indicazioni tecniche. L’arbitro ti è di
+            fronte, come in uno specchio: i gesti con una mano sono mostrati verso la squadra alla sua sinistra.</p>
+        <div class="sig-layout">
+            <div aria-label="Gesti" class="sig-list" id="signals-list" role="listbox"></div>
+            <div class="sig-detail">
+                <div class="fg-fig sig-fig" id="signals-fig"></div>
+                <div class="sig-info">
+                    <span class="sig-num" id="signals-num"></span>
+                    <h4 id="signals-name"></h4>
+                    <p class="sig-official" id="signals-text"></p>
+                    <p class="fg-cap" id="signals-cap"></p>
+                    <ol class="fg-list" id="signals-steps"></ol>
+                    <p class="fg-note" id="signals-note"></p>
+                    <p class="sig-meta" id="signals-meta"></p>
+                    <div class="sig-actions">
+                        <button class="btn btn-ghost btn-sm" id="signals-prev" type="button">‹ Precedente</button>
+                        <button class="btn btn-ghost btn-sm" id="signals-replay" type="button">↻ Rivedi</button>
+                        <button class="btn btn-ghost btn-sm" id="signals-next" type="button">Successivo ›</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Before the match: protocol and pre-match checks (assets/sim/prematch.js) -->
+<div class="modal-overlay sim-modal" hidden id="pm-modal">
+    <div aria-labelledby="pm-title" aria-modal="true" class="modal-box pm-box" role="dialog">
+        <div class="sig-head">
+            <h3 class="modal-title" id="pm-title">Prima della gara</h3>
+            <button aria-label="Chiudi" class="sig-x" id="pm-close" type="button">
+                <svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" viewBox="0 0 24 24" width="20">
+                    <path d="M6 6l12 12M18 6L6 18"/>
+                </svg>
+            </button>
+        </div>
+        <div id="pm-body"></div>
+    </div>
+</div>
+
+<!-- Formations and back-row players: learning and training (assets/sim/formazioni.js) -->
+<div class="modal-overlay sim-modal" hidden id="fz-modal">
+    <div aria-labelledby="fz-title" aria-modal="true" class="modal-box pm-box fz-box" role="dialog">
+        <div class="sig-head">
+            <h3 class="modal-title" id="fz-title">Formazioni</h3>
+            <button aria-label="Chiudi" class="sig-x" id="fz-close" type="button">
+                <svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" viewBox="0 0 24 24" width="20">
+                    <path d="M6 6l12 12M18 6L6 18"/>
+                </svg>
+            </button>
+        </div>
+        <div id="fz-body"></div>
+    </div>
+</div>
+
 <!-- Pause -->
 <div class="modal-overlay sim-modal" hidden id="pause-modal">
     <div aria-labelledby="pause-title" aria-modal="true" class="modal-box" role="dialog">
@@ -564,12 +686,15 @@
     </div>
 </div>
 
-<script src="assets/version.js?v=4.1.1-22"></script>
-<script src="assets/api.js?v=4.1.1-22"></script>
-<script src="assets/sim/render3d.js?v=4.1.1-22"></script>
-<script src="assets/sim/engine.js?v=4.1.1-22"></script>
-<script src="assets/sim/situations.js?v=4.1.1-22"></script>
-<script src="assets/sim/gestures.js?v=4.1.1-22"></script>
-<script src="assets/sim/ui.js?v=4.1.1-22"></script>
+<script src="assets/version.js?v=4.3.0-1"></script>
+<script src="assets/api.js?v=4.3.0-1"></script>
+<script src="assets/sim/render3d.js?v=4.3.0-1"></script>
+<script src="assets/sim/engine.js?v=4.3.0-1"></script>
+<script src="assets/sim/situations.js?v=4.3.0-1"></script>
+<script src="assets/sim/gestures.js?v=4.3.0-1"></script>
+<script src="assets/sim/prematch-data.js?v=4.3.0-1"></script>
+<script src="assets/sim/prematch.js?v=4.3.0-1"></script>
+<script src="assets/sim/formazioni.js?v=4.3.0-1"></script>
+<script src="assets/sim/ui.js?v=4.3.0-1"></script>
 </body>
 </html>

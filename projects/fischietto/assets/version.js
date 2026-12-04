@@ -6,6 +6,58 @@
  */
 window.APP_RELEASES = [
     {
+        version: '4.3.0',
+        date: '2026-12-04',
+        title: 'Formazioni e seconda linea',
+        groups: [
+            {
+                title: 'Novità',
+                items: [
+                    'Simulazione › Formazioni e seconda linea: «Impara passo passo» spiega in undici lezioni brevi come sapere sempre chi è in prima e chi in seconda linea (le sei posizioni, chi batte, la squadra al servizio che può posizionarsi come vuole e quindi si legge dall’ordine di servizio, il palleggiatore e la rotazione P1–P6, l’opposto in diagonale, il Libero, gli spostamenti dopo il servizio, quando si ruota) e quando l’attacco del difensore o su palleggio del Libero è fallo; ogni trucco si prova subito su un campo.',
+                    'Simulazione › Allenamento rilevazione formazione: vedi la squadra al momento del servizio (in ricezione, nell’ordine di rotazione, oppure al servizio, libera di posizionarsi, con l’ordine di servizio del tagliando), i giocatori si spostano nelle posizioni di gioco e uno attacca; dici se è in prima o in seconda linea e se l’attacco è regolare, poi il ragionamento passo passo. Tre livelli: Guidato (ruoli e ragionamento sempre visibili), Normale (solo i numeri, 8 secondi per guardare, suggerimenti a richiesta) e Partita (4 secondi, decidi subito). I risultati sono nelle statistiche.',
+                    'Simulazione › Formazioni e seconda linea: il campo si guarda dall’alto oppure in 3D, dal seggiolone del 1° arbitro o dal posto del 2° arbitro lato segnapunti, con i giocatori che si spostano dopo il servizio e l’attaccante in salto. La vista scelta resta per le volte successive.',
+                ],
+            },
+        ],
+    },
+    {
+        version: '4.2.0',
+        date: '2026-12-02',
+        title: 'Nuovo nome nell’indirizzo · Segnaletica della simulazione',
+        groups: [
+            {
+                title: 'Novità',
+                items: [
+                    'Fischietto ha un nuovo indirizzo: saveriomorelli.com/projects/fischietto. Il vecchio indirizzo continua a funzionare e porta automaticamente qui, compresi i link nelle email e l’accesso già fatto. Se avevi installato l’app, reinstallala dal nuovo indirizzo.',
+                    'Simulazione › Segnaletica ufficiale: tutti i 25 gesti della figura 11 delle Regole di gioco e quelli delle Indicazioni tecniche (collaborazione del 2° arbitro, richiesta impropria, autorizzazione allo scambio, chiamata del capitano), animati, con il testo ufficiale, chi li esegue e i riferimenti. Si apre dalla schermata iniziale della simulazione e dall’Aiuto durante la partita.',
+                    'Simulazione › Fine del set: il 1° arbitro fischia, esegue il gesto di fine set e, con un secondo fischio, autorizza il cambio dei campi.',
+                    'Simulazione › Infortuni: un giocatore si fa male durante l’azione (si fischia subito e si rigioca), poi decidi tra sostituzione regolare, eccezionale, tempo di recupero di 3 minuti e squadra incompleta. Anche infortuni segnalati a gioco fermo.',
+                    'Simulazione › Libero: Libero infortunato in campo (rientra subito il giocatore rimpiazzato) e ridesignazione del Libero, consentita o no a seconda dei casi (giocatore in panchina o in campo, Libero sostituito che vuole rientrare, Libero espulso).',
+                    'Simulazione › Nuove situazioni: palla non lanciata o lasciata cadere al servizio, velo individuale e velo collettivo (con le rispettive indicazioni dei giocatori), interferenza esterna (un pallone da un altro campo), palla che colpisce il tabellone del canestro.',
+                    'Simulazione › La Squadra A ora gioca il 1° set alla sinistra del segnapunti, cioè alla destra del 1° arbitro, come previsto dopo il sorteggio; il tabellone segue il campo come lo vedi dalla tua posizione. Nel protocollo: presentazione e saluto con il 1° arbitro dal lato della squadra A e il 2° dal lato della B, e nuovi casi sulle posizioni degli arbitri tra i controlli pre-gara.',
+                    'Simulazione › Opzione «Auto» anche per fallosità dei giocatori, situazioni da regolamento, posizioni delle squadre e grafica: fallosità e situazioni crescono quando decidi bene e calano quando sbagli; le posizioni diventano realistiche dopo tre decisioni giuste di fila sulle posizioni; la grafica scende da sola se il dispositivo è lento.',
+                    'Simulazione › Pulsante «Schema» (tasto S): mostra la rotazione di ogni squadra (P1–P6, dalla posizione del palleggiatore), le posizioni I–VI con i ruoli e, sotto ogni giocatore in campo, la sua posizione e il ruolo. Le decisioni prese con lo schema aperto contano come aiutate.',
+                    'Simulazione › Prima della gara: esercitazione sul protocollo di gara (da −17′ al primo servizio) in tre modi, ripasso, verifica e tempo reale, e oltre 50 casi di controlli pre-gara su campo e attrezzature, omologa, CAMP3, riconoscimento, ATL2, TEC1, DIR1, medico e fisioterapista, segnapunti, CAMPRISOC e defibrillatore. Si apre dalla schermata iniziale della simulazione; i risultati sono nelle statistiche.',
+                    'Simulazione › Squadre con due Libero (in modo casuale): se un Libero diventa inabile entra il secondo e non si ridesigna, salvo che diventi inabile anche l’altro (Regole di gioco 19.4.3, Casistica 19.14).',
+                    'Simulazione › Infortunio senza riserve: se l’infortunato è un difensore entra il Libero al suo posto e, quando il Libero arriva in zona d’attacco, rientra l’infortunato se si è ripreso, altrimenti la squadra è incompleta (Casistica 19.8).',
+                    'Simulazione › Nuova impostazione «Giocatori a referto» (12, 8 o 6 più il Libero): con pochi giocatori in panchina si arriva a sostituzioni eccezionali, tempo di recupero e squadra incompleta. Il referto mostra anche le Osservazioni.',
+                    'Accedi con SavAccount: nella schermata di accesso c’è «Continua con SavAccount». Se hai già un account Fischietto con la stessa email lo colleghi una volta (con la password o con un codice via email); se non lo hai, lo crei senza password e, come ogni registrazione, aspetta l’abilitazione di un amministratore. Dal profilo puoi collegare o scollegare SavAccount, e chi accede solo con SavAccount può scegliere una password.',
+                    'Simulazione › Nuovi gesti: fine del set, cambio dei campi, palla non lanciata o lasciata al servizio, indicazione dei giocatori.',
+                    'Simulazione › Set decisivo: nuova durata «Set decisivo» (tie-break a 15). Quando una squadra arriva a 8 punti il 1° arbitro fischia e autorizza il cambio dei campi, le squadre passano nell’altra metà mantenendo le posizioni; a fine set il 1° arbitro segnala la fine della gara, senza cambio dei campi.',
+                ],
+            },
+            {
+                title: 'Correzioni',
+                items: [
+                    'Simulazione › Palla fuori: ora i palmi sono rivolti verso l’arbitro, come nelle Regole di gioco (figura 11.15).',
+                    'Simulazione › Fallo di posizione: dopo il gesto l’arbitro indica i due atleti in fallo (Indicazioni tecniche 4.3.8); attacco irregolare su palleggio del Libero: indica il Libero (4.3.22).',
+                    'Simulazione › Sostituzione: dopo il gesto il 2° arbitro autorizza lo scambio incrociando gli avambracci (Indicazioni tecniche 4.1).',
+                    'Simulazione › Descrizioni dei gesti di palla dentro, tocco della rete, servizio in rete e antenna allineate alle Indicazioni tecniche.',
+                ],
+            },
+        ],
+    },
+    {
         version: '4.1.1',
         date: '2026-11-06',
         title: 'Più privacy',

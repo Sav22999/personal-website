@@ -1054,6 +1054,106 @@ textarea.form-input {
     color: var(--amber-strong);
 }
 
+/* ---------- Continua con SavAccount ---------- */
+/* The SavAccount mark: the leaning square with the person cut out, and the small tile */
+.sav-mark {
+    flex: none;
+    display: block;
+}
+
+.sav-mark path {
+    fill: #1f8fd0;
+}
+
+.sav-mark rect {
+    fill: #66cbff;
+}
+
+:root[data-theme="dark"] .sav-mark path {
+    fill: #66cbff;
+}
+
+:root[data-theme="dark"] .sav-mark rect {
+    fill: #9fdfff;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .sav-mark path {
+        fill: #66cbff;
+    }
+
+    :root:not([data-theme="light"]) .sav-mark rect {
+        fill: #9fdfff;
+    }
+}
+
+.btn-sav {
+    gap: 10px;
+}
+
+.auth-or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0;
+    color: var(--text-3);
+    font-size: .82rem;
+}
+
+.auth-or::before,
+.auth-or::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+}
+
+.auth-or[hidden] {
+    display: none;
+}
+
+.auth-panel-icon.sav {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+}
+
+#auth-sav-body > p {
+    margin: 0 0 18px;
+    color: var(--text-2);
+    line-height: 1.55;
+}
+
+.auth-sav .form-field {
+    margin-bottom: 14px;
+}
+
+.auth-sav .form-hint {
+    margin: 0 0 10px;
+}
+
+.auth-sav .form-msg {
+    margin-bottom: 14px;
+}
+
+.sav-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 4px 0 16px;
+    font-size: .9rem;
+    line-height: 1.4;
+    color: var(--text-2);
+    cursor: pointer;
+}
+
+.sav-check input {
+    width: 18px;
+    height: 18px;
+    margin: 1px 0 0;
+    flex: none;
+    accent-color: var(--blue);
+}
+
 /* ---------- Portal layout ---------- */
 .topbar {
     position: sticky;

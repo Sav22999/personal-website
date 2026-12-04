@@ -77,6 +77,9 @@ RedirectMatch 301 ^/projects/fucina$ https://www.saveriomorelli.com/projects/fuc
     RewriteCond %{REQUEST_URI} !^/(projects/fucina/|projects/illerom\.php$|errors/)
     RewriteRule ^(.*)$ projects/fucina/$1 [L]
     RewriteRule ^contact/?$ /contact-me/ [L,R=301]
+    # Fischietto was at projects/ripasso-fipav (its old folder redirects the app itself, keeping the sign-in)
+    RewriteRule ^projects/about/ripasso-fipav/?$ https://%{HTTP_HOST}/projects/about/fischietto/ [L,R=301]
+    RewriteRule ^images/projects/ripasso-fipav\.png$ https://%{HTTP_HOST}/images/projects/fischietto.png [L,R=301]
     # A folder without its final slash: the slash is added staying on https (Aruba's proxy hides it, and a
     # relative redirect would drop to http, which a page in https cannot show in a frame)
     RewriteCond %{REQUEST_FILENAME} -d

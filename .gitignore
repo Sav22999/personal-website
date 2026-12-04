@@ -3,8 +3,8 @@
 .fcm-service-account.json
 old/include/variables.php
 old/api/emoticolor/credentials.php
-projects/ripasso-fipav/lib/config.php
-projects/ripasso-fipav/sql/
+projects/fischietto/lib/config.php
+projects/fischietto/sql/
 projects/*/api/db.php
 projects/cron/credentials.php
 .env

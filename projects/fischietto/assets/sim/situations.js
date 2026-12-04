@@ -17,6 +17,7 @@
         richieste: 'Tempi e sostituzioni',
         libero: 'Libero',
         condotta: 'Condotta e sanzioni',
+        interruzioni: 'Infortuni e interruzioni',
         fischio: 'Fischi senza fallo',
     };
 
@@ -45,6 +46,30 @@
             help: 'Il servizio può partire solo dopo il tuo fischio di autorizzazione: se il giocatore serve prima, fischia.',
             solution: 'Il servizio eseguito prima del fischio è annullato e si ripete: nessun punto.',
             refs: ['RG-12.4.5', 'RG-12.3'],
+        },
+        serve_toss: {
+            title: 'Palla non lanciata o lasciata cadere al servizio', cat: 'servizio',
+            help: 'Guarda le mani del giocatore al servizio: la palla va colpita dopo averla lanciata o lasciata, una sola volta. Se la colpisce tenendola in mano, o se la lancia e la lascia cadere a terra senza colpirla, è fallo.',
+            solution: 'Fallo del giocatore al servizio: punto e servizio alla squadra avversaria. Il 1° arbitro fischia, assegna il servizio e segnala il fallo (braccio teso alzato, palmo in alto), indicando col palmo della mano aperta il giocatore che non ha eseguito il servizio. È competenza del solo 1° arbitro.',
+            refs: ['RG-12.4.1', 'RG-12.4.2', 'RG-12.6.1', 'IT-4.3.3', 'IT-4.3.4'],
+        },
+        screening: {
+            title: 'Velo', cat: 'servizio',
+            help: 'Al servizio guarda i giocatori della squadra al servizio tra il giocatore al servizio e la rete: un singolo giocatore che agita le braccia, salta o si sposta lateralmente, oppure un gruppo di giocatori raggruppati, che nascondono sia il colpo sia la traiettoria della palla, fanno velo.',
+            solution: 'Velo della squadra al servizio: punto e servizio alla squadra avversaria. Il 1° arbitro segnala il fallo (braccia alzate, palmi in avanti) e indica con la mano chi lo ha commesso. È competenza del solo 1° arbitro.',
+            refs: ['RG-12.5.1', 'RG-12.5.2', 'RG-12.5.3', 'IT-4.3.9'],
+        },
+        screening_individual: {
+            title: 'Velo individuale', cat: 'servizio',
+            help: 'Un solo giocatore della squadra al servizio, sulla linea tra il giocatore al servizio e la rete: guarda se agita le braccia, salta o si sposta lateralmente durante il servizio.',
+            solution: 'Velo individuale: un giocatore della squadra al servizio agita le braccia, salta o si muove lateralmente durante il servizio nascondendo sia il colpo sia la traiettoria della palla (alzare le mani sopra la testa è comunque vietato). Punto e servizio alla squadra avversaria; il 1° arbitro segnala il fallo e indica con la mano quel giocatore. Se il colpo o la traiettoria restano visibili alla squadra in ricezione non c’è velo.',
+            refs: ['RG-12.5.1', 'RG-12.5.2', 'RG-12.5.3', 'IT-4.3.9'],
+        },
+        screening_group: {
+            title: 'Velo collettivo', cat: 'servizio',
+            help: 'Più giocatori della squadra al servizio uno accanto all’altro, sulla linea tra il giocatore al servizio e la rete: anche fermi, se stanno raggruppati e insieme coprono colpo e traiettoria è velo.',
+            solution: 'Velo collettivo: un gruppo di giocatori della squadra al servizio sta raggruppato in modo da nascondere sia il colpo sia la traiettoria della palla fino al piano verticale della rete, anche senza muoversi. Punto e servizio alla squadra avversaria; il 1° arbitro segnala il fallo e indica con la mano i giocatori del gruppo. Se il colpo o la traiettoria restano visibili alla squadra in ricezione non c’è velo.',
+            refs: ['RG-12.5.1', 'RG-12.5.2', 'IT-4.3.9'],
         },
         // ---------- Positions ----------
         pos_serving: {
@@ -165,6 +190,12 @@
             refs: ['RG-19.3.1', 'RG-13.3.6', 'RG-23.3.2'],
         },
         // ---------- Ball in / out ----------
+        backboard: {
+            title: 'Palla sul canestro o su un oggetto esterno', cat: 'esito',
+            help: 'Quando la palla tocca un oggetto fuori dal terreno di gioco (un canestro, il soffitto, un tabellone) guarda chi l’ha toccata per ultima e da che lato della rete si trova la squadra.',
+            solution: 'La palla che tocca un oggetto esterno o il soffitto è fuori. Il gesto è quello di palla fuori se l’ultimo tocco è della squadra schierata dall’altro lato della rete rispetto all’oggetto, altrimenti si usa quello di palla toccata. Punto alla squadra che non ha toccato per ultima.',
+            refs: ['RG-8.4.2', 'IT-4.3.12'],
+        },
         touched_out: {
             title: 'Palla toccata', cat: 'esito', aid: true,
             help: 'Guarda se la palla d’attacco cambia traiettoria sulle mani del muro prima di uscire.',
@@ -280,6 +311,103 @@
             help: 'Tra due rimpiazzi del Libero deve esserci un’azione di gioco completata: controlla l’ultimo rimpiazzo sul referto.',
             solution: 'Rimpiazzo irregolare del Libero: va corretto e la squadra è sanzionata per ritardo di gioco.',
             refs: ['RG-19.3.2', 'RG-16.2.2', 'RG-16.2.3'],
+        },
+        // ---------- Injuries and outside interference ----------
+        injury: {
+            title: 'Infortunio durante l’azione', cat: 'interruzioni',
+            help: 'Se un giocatore si fa male e resta a terra mentre la palla è in gioco, non aspettare la fine dell’azione: fischia subito.',
+            solution: 'In caso di incidente grave con la palla in gioco l’arbitro interrompe immediatamente il gioco e fa entrare l’assistenza medica: l’azione si rigioca (gesto del doppio fallo, poi servizio alla squadra che aveva servito). Può fischiare anche il 2° arbitro, portandosi dal lato dell’infortunato. Poi l’infortunato, se non può continuare, va sostituito.',
+            refs: ['RG-17.1.1', 'IT-4.3.25', 'CAS-15.18'],
+        },
+        interference: {
+            title: 'Interferenza esterna', cat: 'interruzioni',
+            help: 'Tieni d’occhio anche il terreno di gioco intorno all’azione: un pallone che arriva da un altro campo o una persona che entra interferiscono con il gioco.',
+            solution: 'Interferenza esterna: l’azione va interrotta e rigiocata (gesto del doppio fallo, poi servizio alla squadra che aveva servito). Può fischiare anche il 2° arbitro, portandosi dal lato della squadra che sarà in ricezione.',
+            refs: ['RG-17.2', 'IT-4.3.25'],
+        },
+        injury_regular: {
+            title: 'Infortunato: sostituzione regolare', cat: 'interruzioni',
+            help: 'Il giocatore infortunato va sostituito prima di tutto in modo regolamentare: controlla sul referto le sostituzioni già fatte e chi può entrare al suo posto.',
+            solution: 'Una sostituzione regolamentare è possibile: si fa quella. Un giocatore infortunato sostituito in modo regolamentare può tornare in gioco più avanti, nei limiti delle sostituzioni. L’infortunio va registrato nelle Osservazioni del referto.',
+            refs: ['RG-15.7', 'CAS-15.5', 'CAS-15.18', 'CAS-15.21'],
+        },
+        injury_exceptional: {
+            title: 'Infortunato: sostituzione eccezionale', cat: 'interruzioni',
+            help: 'Se la sostituzione regolamentare non è possibile (sostituzioni finite, titolare già rientrato, riserva il cui titolare non può entrare), cerca in panchina un giocatore che possa entrare comunque.',
+            solution: 'Sostituzione eccezionale: può entrare qualsiasi giocatore non in campo, esclusi il Libero e il giocatore da lui rimpiazzato, oltre il limite delle sostituzioni. L’infortunato sostituito così non può più prendere parte alla gara (può restare in panchina se si muove da solo).',
+            refs: ['RG-15.7', 'CAS-15.5', 'CAS-15.6'],
+        },
+        injury_recovery: {
+            title: 'Infortunato: tempo di recupero', cat: 'interruzioni',
+            help: 'Se l’infortunato non può essere sostituito né regolarmente né eccezionalmente (nessuno in panchina), pensa al tempo di recupero.',
+            solution: 'Al giocatore che non può essere sostituito si concedono 3 minuti di recupero, una sola volta per lo stesso giocatore nella gara. Se poi non può riprendere, la squadra è dichiarata incompleta.',
+            refs: ['RG-17.1.2', 'CAS-19.8'],
+        },
+        injury_incomplete: {
+            title: 'Infortunato: squadra incompleta', cat: 'interruzioni',
+            help: 'Nessuna sostituzione possibile e tempo di recupero già usato: la squadra può ancora schierare sei giocatori?',
+            solution: 'La squadra non può schierare sei giocatori: è dichiarata incompleta e perde il set. Agli avversari vanno i punti necessari per vincerlo; la squadra incompleta conserva i punti fatti. Lo dichiara il 1° arbitro.',
+            refs: ['RG-6.4.3', 'RG-17.1.2'],
+        },
+        libero_injured_court: {
+            title: 'Libero infortunato in campo', cat: 'libero',
+            help: 'Il Libero infortunato non si sostituisce: lo rimpiazza il giocatore che lui aveva rimpiazzato. Pensa alla regola dell’azione completata tra due rimpiazzi.',
+            solution: 'Il Libero divenuto inabile è rimpiazzato subito dal giocatore che aveva rimpiazzato, anche se non c’è stata un’azione completata dopo l’ultimo rimpiazzo (l’azione interrotta per l’infortunio non è completata). In alternativa la squadra può ridesignare un nuovo Libero, che entra direttamente in campo. Il Libero non è mai oggetto di sostituzione eccezionale.',
+            refs: ['RG-19.4.1', 'RG-19.4.2', 'RG-19.3.2', 'CAS-19.12'],
+        },
+        libero2_replaces: {
+            title: 'Due Libero: il secondo entra al posto dell’infortunato', cat: 'libero',
+            help: 'Controlla sul referto quanti Libero ha la squadra: con due Libero, chi può rimpiazzare il Libero divenuto inabile?',
+            solution: 'Consentito: con due Libero a referto, il Libero divenuto inabile può essere rimpiazzato direttamente dal secondo Libero (come in caso di espulsione o squalifica). Da quel momento la squadra gioca con un solo Libero.',
+            refs: ['RG-19.4.3', 'RG-19.5', 'CAS-19.14'],
+        },
+        libero2_no_redesign: {
+            title: 'Due Libero: niente ridesignazione', cat: 'libero',
+            help: 'La squadra ha registrato due Libero: se uno diventa inabile, ha ancora diritto a una ridesignazione?',
+            solution: 'Non consentito: quando una squadra con due Libero ne perde uno, ha il diritto di giocare con il solo Libero rimanente e nessuna ridesignazione è concessa, a meno che anche il Libero rimanente diventi inabile.',
+            refs: ['RG-19.4.3', 'CAS-19.14'],
+        },
+        libero2_both: {
+            title: 'Due Libero, entrambi inabili', cat: 'libero',
+            help: 'La squadra aveva due Libero e ora anche il secondo non può giocare: si può ridesignare?',
+            solution: 'Consentito: quando anche il Libero rimanente di una squadra con due Libero diventa (o è dichiarato) inabile, l’allenatore può ridesignare un nuovo Libero tra i giocatori non in campo, escluso quello rimpiazzato. Il Libero ridesignato resta tale per il resto della gara.',
+            refs: ['RG-19.4.3', 'RG-19.4.2', 'CAS-19.14'],
+        },
+        injury_libero_in: {
+            title: 'Infortunio senza riserve: entra il Libero', cat: 'interruzioni',
+            help: 'Nessuno in panchina per sostituire: dove si trova l’infortunato? Se è un difensore e il Libero è in panchina, c’è una soluzione prima del tempo di recupero.',
+            solution: 'Se l’infortunato è un difensore e il Libero è in panchina, il Libero può entrare al suo posto. Quando raggiunge la zona d’attacco con la rotazione, deve essere rimpiazzato dall’infortunato se nel frattempo si è ripreso, altrimenti la squadra è dichiarata subito incompleta. Se invece l’infortunato è un attaccante, si concede il tempo di recupero di 3 minuti.',
+            refs: ['CAS-19.8', 'RG-17.1.2', 'RG-19.3.1'],
+        },
+        injury_libero_exit: {
+            title: 'Il Libero entrato per un infortunato deve uscire', cat: 'interruzioni',
+            help: 'Il Libero è entrato al posto di un difensore infortunato e ora con la rotazione arriva in zona d’attacco: chi lo rimpiazza?',
+            solution: 'Il Libero deve essere rimpiazzato dal giocatore infortunato se si è ripreso; se non si è ripreso, la squadra è dichiarata immediatamente incompleta e perde il set (non è previsto il tempo di recupero in quel momento).',
+            refs: ['CAS-19.8', 'RG-6.4.3'],
+        },
+        libero_redesign_ok: {
+            title: 'Ridesignazione del Libero', cat: 'libero',
+            help: 'Con un solo Libero a referto, quando il Libero diventa inabile (infortunato, malato, espulso, squalificato) l’allenatore può ridesignarne un altro: controlla chi propone.',
+            solution: 'Ridesignazione consentita: per il resto della gara diventa Libero qualsiasi giocatore non in campo al momento della ridesignazione, escluso quello rimpiazzato dal Libero. Il Libero sostituito non può più giocare; il numero del nuovo Libero va scritto nelle Osservazioni del referto. Non è obbligatorio ridesignare subito.',
+            refs: ['RG-19.4.1', 'RG-19.4.2', 'RG-19.5', 'CAS-19.2', 'CAS-19.13'],
+        },
+        libero_declared: {
+            title: 'Libero dichiarato inabile', cat: 'libero',
+            help: 'L’allenatore (o, se manca, un assistente o il capitano in gioco) può dichiarare il Libero inabile a giocare per qualunque ragione, a gioco fermo.',
+            solution: 'Ridesignazione consentita: il Libero può essere dichiarato inabile per qualunque ragione e, se è l’unico Libero, ne può essere ridesignato un altro tra i giocatori non in campo. Il Libero dichiarato inabile non può più rientrare per il resto della gara.',
+            refs: ['RG-19.4.1', 'RG-19.4.2', 'CAS-19.3'],
+        },
+        libero_redesign_court: {
+            title: 'Ridesignazione di un giocatore in campo', cat: 'libero',
+            help: 'Il nuovo Libero deve essere scelto tra i giocatori che non sono in campo al momento della ridesignazione.',
+            solution: 'Ridesignazione non consentita: il giocatore indicato è in campo. Per usarlo come Libero la squadra deve prima farlo uscire con una sostituzione regolamentare e poi chiederne la ridesignazione (se è il giocatore che il Libero rimpiazzava, prima rimpiazzo e sostituzione, poi la ridesignazione dopo un’azione completata).',
+            refs: ['RG-19.4.2', 'CAS-19.4'],
+        },
+        libero_return: {
+            title: 'Ritorno del Libero sostituito', cat: 'libero',
+            help: 'Un Libero che è stato oggetto di ridesignazione può tornare a giocare?',
+            solution: 'Non consentito: il Libero sostituito con la ridesignazione non può rientrare in gioco per il resto della gara, anche se si è ripreso. Si può ridesignare ancora solo se il nuovo Libero diventa a sua volta inabile.',
+            refs: ['RG-19.4.2', 'CAS-19.13'],
         },
         // ---------- Conduct ----------
         conduct_minor_first: {
