@@ -83,14 +83,14 @@
         <priority>0.6</priority>
     </url>
     <url>
-        <loc>https://www.saveriomorelli.com/projects/about/ripasso-fipav/</loc>
+        <loc>https://www.saveriomorelli.com/projects/about/fischietto/</loc>
         <changefreq>monthly</changefreq>
         <priority>0.7</priority>
     </url>
 
     <!-- Active projects — webapps -->
     <url>
-        <loc>https://www.saveriomorelli.com/projects/ripasso-fipav/</loc>
+        <loc>https://www.saveriomorelli.com/projects/fischietto/</loc>
         <changefreq>monthly</changefreq>
         <priority>0.7</priority>
     </url>

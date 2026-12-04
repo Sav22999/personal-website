@@ -46,10 +46,10 @@ return [
     ],
     [
         'name' => 'Fischietto',
-        'icon' => '/images/projects/ripasso-fipav.png',
-        'url' => '/projects/ripasso-fipav/',
+        'icon' => '/images/projects/fischietto.png',
+        'url' => '/projects/fischietto/',
         'services' => [
-            ['id' => 'fischietto-web', 'name' => 'Web app', 'type' => 'page', 'url' => '/projects/ripasso-fipav/'],
+            ['id' => 'fischietto-web', 'name' => 'Web app', 'type' => 'page', 'url' => '/projects/fischietto/'],
             ['id' => 'fischietto-db', 'name' => 'Accounts & quizzes', 'type' => 'fischietto-db'],
             ['id' => 'fischietto-mail', 'name' => 'Emails', 'type' => 'mail', 'source' => 'fischietto'],
         ],
