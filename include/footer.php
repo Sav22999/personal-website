@@ -8,6 +8,7 @@
             <li><a href="/contact-me/">Contact</a></li>
             <li><a href="/donate/">Donate</a></li>
             <li><a href="/privacy/">Privacy</a></li>
+            <li><a href="/logos/">Logo</a></li>
         </ul>
         <p class="footer-copy">Saverio Morelli</p>
     </div>
