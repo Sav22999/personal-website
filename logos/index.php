@@ -1,7 +1,7 @@
 <?php
 $current_page = 'logos';
 $title = 'Name and logo';
-$description = 'How to use the name and logo of Saverio Morelli: what you can do without asking, what you cannot, and the files to download. In Italian and English.';
+$description = 'How to use the name and logo of Saverio Morelli: what you can do without asking, what you cannot, how to write “Developed by Saverio Morelli”, and the files to download. In Italian and English.';
 $canonical = '/logos/';
 $root = dirname(__DIR__);
 
@@ -10,7 +10,7 @@ $texts = [
     'it' => [
         'label' => 'Italiano',
         'h1' => 'Uso del nome e del logo',
-        'updated' => 'Ultimo aggiornamento: 6 dicembre 2026',
+        'updated' => 'Ultimo aggiornamento: 10 dicembre 2026',
         'lede' => 'Il nome e il logo di Saverio Morelli (la «S» su un quadrato ruotato e la scritta «Saverio Morelli») identificano questo sito e chi lo cura. Ogni progetto ha il suo nome e il suo logo, con le sue regole, nella sua pagina dei loghi. Queste regole dicono come puoi usare il nome e il logo di Saverio Morelli.',
         'rules' => [
             ['Puoi, senza chiedere', [
@@ -30,11 +30,29 @@ $texts = [
                 'Per tutto ciò che queste regole non prevedono, scrivi prima dal <a href="/contact-me/">modulo di contatto</a>. Il permesso di usare il nome e il logo può essere revocato a chi non rispetta queste regole.',
             ]],
         ],
+        'credit' => ['«Sviluppato da Saverio Morelli»', 'Il caso più comune: dire chi ha fatto un’app, un sito o un progetto, nelle app e nei siti di Saverio Morelli e in quelli fatti per altri.', [
+            ['Come si scrive', [
+                'In italiano «Sviluppato da Saverio Morelli», in inglese «Developed by Saverio Morelli»: il nome per intero, con le due iniziali maiuscole, mai abbreviato («S. Morelli», «SM») né cambiato.',
+                'Come testo normale, nel carattere della pagina o dell’app, di solito piccolo e in un colore tenue: nei piedi di pagina, nelle schermate «Informazioni», nei crediti, in fondo a un menu laterale.',
+                'Se porta da qualche parte, il link va a <a href="https://www.saveriomorelli.com/">saveriomorelli.com</a> o alla pagina del progetto su questo sito.',
+            ]],
+            ['Con un logo', [
+                'Se c’è posto per un logo, «Sviluppato da» resta testo e il nome diventa il file del logo (icona e nome, oppure solo il nome), scaricato da qui: mai il nome riscritto accanto all’icona, mai la frase dentro l’immagine.',
+                'Il logo con le misure minime e lo spazio libero indicati sotto (un quarto dell’altezza dell’icona su ogni lato): il testo «Sviluppato da» sta fuori da quello spazio, sopra o a sinistra del logo.',
+                'Accanto si può mettere il logo del progetto o della famiglia di progetti (per esempio Illerom): ogni logo con il suo spazio libero e le sue regole, separati, mai uniti in un logo nuovo.',
+                'Testo alternativo: «Saverio Morelli» sul logo; se il nome è già scritto come testo, il logo accanto è decorativo (alt="").',
+            ]],
+            ['Non così', [
+                'Non dentro il logo di un progetto né sopra un’icona: il credito sta accanto, con il suo spazio.',
+                'Non per lavori che Saverio Morelli non ha sviluppato, né per far credere che sostenga un prodotto di altri: per una libreria usata, scrivi il suo nome e la sua licenza, non «Sviluppato da».',
+                'Non con parole che cambiano il senso («in collaborazione con», «certificato da», «partner») se non è vero.',
+            ]],
+        ]],
     ],
     'en' => [
         'label' => 'English',
         'h1' => 'Using the name and logo',
-        'updated' => 'Last updated: 6 December 2026',
+        'updated' => 'Last updated: 10 December 2026',
         'lede' => 'The name and logo of Saverio Morelli (the “S” on a turned square and the words “Saverio Morelli”) identify this site and the person behind it. Each project has its own name and logo, with its own rules, on its own logos page. These rules say how you can use the name and logo of Saverio Morelli.',
         'rules' => [
             ['You can, without asking', [
@@ -54,6 +72,24 @@ $texts = [
                 'For anything these rules do not cover, write first from the <a href="/contact-me/">contact form</a>. Permission to use the name and logo can be withdrawn from anyone who does not follow these rules.',
             ]],
         ],
+        'credit' => ['“Developed by Saverio Morelli”', 'The most common case: saying who made an app, a site or a project, in the apps and sites of Saverio Morelli and in those made for others.', [
+            ['How to write it', [
+                'In English “Developed by Saverio Morelli”, in Italian “Sviluppato da Saverio Morelli”: the full name, with both capitals, never shortened (“S. Morelli”, “SM”) or changed.',
+                'As plain text, in the typeface of the page or app, usually small and in a soft colour: in footers, “About” screens, credits, at the bottom of a side menu.',
+                'If it leads somewhere, the link goes to <a href="https://www.saveriomorelli.com/">saveriomorelli.com</a> or to the page of the project on this site.',
+            ]],
+            ['With a logo', [
+                'When there is room for a logo, “Developed by” stays text and the name becomes the logo file (icon and name, or name only), downloaded from here: never the name retyped next to the icon, never the sentence inside the image.',
+                'The logo at the minimum sizes and with the free space given below (a quarter of the icon’s height on every side): the words “Developed by” stay outside that space, above or to the left of the logo.',
+                'The logo of the project or of the family of projects (for example Illerom) can stand next to it: each logo with its own free space and rules, apart, never joined into a new logo.',
+                'Alternative text: “Saverio Morelli” on the logo; if the name is already written as text, the logo next to it is decorative (alt="").',
+            ]],
+            ['Not like this', [
+                'Not inside the logo of a project or over an icon: the credit stands next to it, with its own space.',
+                'Not for work Saverio Morelli did not develop, nor to suggest he endorses someone else’s product: for a library you use, write its name and licence, not “Developed by”.',
+                'Not with words that change the meaning (“in partnership with”, “certified by”, “partner”) when that is not true.',
+            ]],
+        ]],
     ],
 ];
 ?>
@@ -100,6 +136,17 @@ $texts = [
             <p><?= $x['lede'] ?></p>
             <?php foreach ($x['rules'] as [$h, $items]): ?>
                 <h2><?= $h ?></h2>
+                <ul>
+                    <?php foreach ($items as $item): ?>
+                        <li><?= $item ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endforeach; ?>
+            <?php [$ch, $cl, $cparts] = $x['credit']; /* the usual credit line: how to write it, with a logo, what not to do */ ?>
+            <h2 id="credit-<?= $l ?>"><?= $ch ?></h2>
+            <p><?= $cl ?></p>
+            <?php foreach ($cparts as [$h, $items]): ?>
+                <h3><?= $h ?></h3>
                 <ul>
                     <?php foreach ($items as $item): ?>
                         <li><?= $item ?></li>
