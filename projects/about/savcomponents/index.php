@@ -1,7 +1,7 @@
 <?php
 $current_page = 'projects';
 $title = 'SavComponents';
-$description = 'SavComponents: an open-source library of 81 web components you can theme and drop into any website. Standard custom elements, no framework, no build step, no dependencies. Five styles, light and dark mode, a live customiser. MIT licence. A project by Saverio Morelli.';
+$description = 'SavComponents: an open-source library of 83 web components you can theme and drop into any website. Standard custom elements, no framework, no build step, no dependencies. Five styles, light and dark mode, a live customiser. MIT licence. A project by Saverio Morelli.';
 $canonical = '/projects/about/savcomponents/';
 ?>
 <!DOCTYPE html>
@@ -47,7 +47,7 @@ $canonical = '/projects/about/savcomponents/';
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Components</span>
-                    <span class="book-meta-value">34</span>
+                    <span class="book-meta-value">83</span>
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Styles</span>
@@ -62,8 +62,12 @@ $canonical = '/projects/about/savcomponents/';
                     <span class="book-meta-value">MIT</span>
                 </div>
                 <div class="book-meta-item">
-                    <span class="book-meta-label">Version</span>
-                    <span class="book-meta-value">1.0.0</span>
+                    <span class="book-meta-label">Latest version</span>
+                    <span class="book-meta-value">v1.3.17 <span class="book-meta-note">· 14 December 2026</span></span>
+                </div>
+                <div class="book-meta-item">
+                    <span class="book-meta-label">First release</span>
+                    <span class="book-meta-value">17 November 2026</span>
                 </div>
             </div>
             <div class="book-actions">

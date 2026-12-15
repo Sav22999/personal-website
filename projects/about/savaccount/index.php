@@ -59,6 +59,14 @@ $canonical = '/projects/about/savaccount/';
                     <span class="book-meta-label">Two-step verification</span>
                     <span class="book-meta-value">App, email, recovery codes</span>
                 </div>
+                <div class="book-meta-item">
+                    <span class="book-meta-label">Latest version</span>
+                    <span class="book-meta-value">v1.4.2 <span class="book-meta-note">· 2 December 2026</span></span>
+                </div>
+                <div class="book-meta-item">
+                    <span class="book-meta-label">First release</span>
+                    <span class="book-meta-value">24 November 2026</span>
+                </div>
             </div>
             <div class="book-actions">
                 <a href="https://www.savaccount.eu/" target="_blank" rel="noopener" class="book-btn book-btn-primary">
