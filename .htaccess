@@ -44,38 +44,19 @@ RedirectMatch 404 ^/vendor(/|$)
     ExpiresByType application/font-woff2 "access plus 1 year"
 </IfModule>
 
-# Fucina without the final slash: the address framed by the fucina.saveriomorelli.com mask. The rewrite rules of a
-# folder with its own .htaccess do not run on the folder itself, and Apache's own slash would answer http:// behind
-# Aruba's proxy, so the frame (in https) would be blocked: send it straight to the https address
-RedirectMatch 301 ^/projects/fucina$ https://www.saveriomorelli.com/projects/fucina/
-
 # Redirects
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    # Projects moved to www.illerom.eu (only while projects/.illerom-live exists; the rules of each project are in its folder).
-    # projects/illerom.php keeps the path and the parameters of invites, email links and so on
-    RewriteCond %{DOCUMENT_ROOT}/projects/.illerom-live -f
-    RewriteRule ^projects/about/(chess|opennewsletter|thinkhop|foodtrack|sudoku|mycurriculum|forkville|prism-mine|fucina|connect-four|letterhop|giftwise|sea-battle|faceguess)/?$ /projects/illerom.php [L]
-    RewriteCond %{DOCUMENT_ROOT}/projects/.illerom-live -f
-    RewriteCond %{HTTP_USER_AGENT} !App/Android
-    RewriteRule ^projects/forza-quattro(/|$) /projects/illerom.php [L]
-    RewriteCond %{DOCUMENT_ROOT}/projects/.illerom-live -f
+    # Projects moved to www.illerom.eu: their folders, their old project pages and fucina.saveriomorelli.com all go to
+    # projects/illerom.php, which keeps the path and the parameters of invites, email links and so on (and answers the
+    # Android apps published before the move). Only the recipe pictures uploaded to FoodTrack before the move stay here
+    RewriteRule ^projects/about/foodtrack/docs/([A-Za-z0-9-]+\.pdf)$ https://www.illerom.eu/assets/projects/foodtrack/docs/$1 [L,R=301]
+    RewriteRule ^images/projects/(chess|opennewsletter|thinkhop|foodtrack|sudoku|mycurriculum|forkville|prism-mine|fucina|connect-four|letterhop|giftwise|sea-battle|faceguess)\.png$ https://www.illerom.eu/assets/projects/$1.png [L,R=301]
+    RewriteCond %{REQUEST_URI} !^/projects/foodtrack/uploads/recipes/
+    RewriteRule ^projects/(about/)?(chess|opennewsletter|thinkhop|foodtrack|sudoku|mycurriculum|forkville|prism-mine|fucina|connect-four|letterhop|giftwise|sea-battle|faceguess|forza-quattro)(/|$) /projects/illerom.php [L]
     RewriteCond %{HTTP_HOST} ^fucina\.saveriomorelli\.com$ [NC]
-    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
-    RewriteCond %{REQUEST_URI} !(^/projects/illerom\.php|^/errors/|/api/|\.(js|css|png|svg|webp|jpe?g|woff2|ttf|webmanifest|json)$)
+    RewriteCond %{REQUEST_URI} !^/(projects/illerom\.php$|errors/)
     RewriteRule ^ /projects/illerom.php [L]
-    # fucina.saveriomorelli.com shows Fucina (projects/fucina) at the root of its own address,
-    # when the subdomain points to this web space; www.saveriomorelli.com/projects/fucina/ keeps working too
-    RewriteCond %{HTTP_HOST} ^fucina\.saveriomorelli\.com$ [NC]
-    RewriteCond %{HTTPS} !=on
-    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
-    RewriteRule ^ https://fucina.saveriomorelli.com%{REQUEST_URI} [L,R=301]
-    RewriteCond %{HTTP_HOST} ^fucina\.saveriomorelli\.com$ [NC]
-    RewriteCond %{DOCUMENT_ROOT}/projects/fucina/$1 -d
-    RewriteRule ^(.*[^/])$ https://fucina.saveriomorelli.com/$1/ [L,R=301]
-    RewriteCond %{HTTP_HOST} ^fucina\.saveriomorelli\.com$ [NC]
-    RewriteCond %{REQUEST_URI} !^/(projects/fucina/|projects/illerom\.php$|errors/)
-    RewriteRule ^(.*)$ projects/fucina/$1 [L]
     RewriteRule ^contact/?$ /contact-me/ [L,R=301]
     # Fischietto was at projects/ripasso-fipav (its old folder redirects the app itself, keeping the sign-in)
     RewriteRule ^projects/about/ripasso-fipav/?$ https://%{HTTP_HOST}/projects/about/fischietto/ [L,R=301]

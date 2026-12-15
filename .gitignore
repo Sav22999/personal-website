@@ -20,7 +20,6 @@ projects/cron/credentials.php
 /vendor/
 node_modules/
 __pycache__/
-!projects/foodtrack/assets/vendor/
 
 # IDE, tools and OS
 .DS_Store

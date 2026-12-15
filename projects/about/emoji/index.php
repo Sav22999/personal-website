@@ -1,7 +1,7 @@
 <?php
 $current_page = 'projects';
 $title = 'Emoji';
-$description = 'Emoji — copy or insert any emoji with a click, search by keyword, color or gender, and customize the picker; free and open-source for Firefox, Chrome and Edge. A project by Saverio Morelli.';
+$description = 'Emoji — copy or insert any emoji with a click, search by keyword, color or gender, and customize the picker; free and open-source for Firefox, Chrome, Edge and Thunderbird. A project by Saverio Morelli.';
 $canonical = '/projects/about/emoji/';
 ?>
 <!DOCTYPE html>
@@ -21,7 +21,7 @@ $canonical = '/projects/about/emoji/';
                 "url": "https://www.saveriomorelli.com/"
             },
             "url": "https://www.emojiaddon.com/",
-            "softwareVersion": "3.25",
+            "softwareVersion": "4.1.0.1",
             "offers": {
                 "@type": "Offer",
                 "price": "0",
@@ -55,10 +55,11 @@ $canonical = '/projects/about/emoji/';
         <div class="addon-info">
             <p class="addon-description">Emoji is a free, open-source emoji picker for the browser: click an emoji to
                 copy it to the clipboard or, optionally, insert it straight into the focused text field. It offers
-                search by keyword, colour or gender, a most used section, skin tones, light and dark themes, several
-                emoji styles and a customisable keyboard shortcut (Ctrl/Cmd+Alt+A by default). It collects no data, can
-                sync settings and most used emojis through the browser account, and is available for Firefox, Chrome and
-                Edge.</p>
+                every emoji up to Emoji 17.0, search by keyword, colour or gender, a most used section, skin tones, light,
+                dark and black themes, several emoji styles (Twemoji, SavEmojis Color in 3D and more) and a customisable
+                keyboard shortcut (Ctrl/Cmd+Alt+A by default); in Firefox it also opens in the sidebar. It collects no
+                data, can sync settings and most used emojis through the browser account, and is available for Firefox,
+                Chrome, Edge and Thunderbird.</p>
             <div class="addon-badges">
                 <span class="addon-badge">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -93,7 +94,7 @@ $canonical = '/projects/about/emoji/';
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Users</span>
-                    <span class="book-meta-value">~47,700</span>
+                    <span class="book-meta-value">~48,900</span>
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">License</span>
@@ -101,7 +102,7 @@ $canonical = '/projects/about/emoji/';
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Latest version</span>
-                    <span class="book-meta-value">v3.25</span>
+                    <span class="book-meta-value">v4.1.0.1</span>
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Active</span>
@@ -239,30 +240,30 @@ $canonical = '/projects/about/emoji/';
         <h2 class="addon-screenshots-title">Screenshots</h2>
         <div class="screenshot-grid">
             <button type="button" class="screenshot"
-                    aria-label="Enlarge screenshot: Emoji popup with a search box for keyword, colour or gender, category tabs and a row of most used emojis, under the heading “All emojis in a single add-on”">
+                    aria-label="Enlarge screenshot: Emoji popup in the light theme showing the Smileys tab, beside the heading “Every emoji, one click away”">
                 <img src="/images/projects/screenshots/emoji/1.png"
-                     alt="Emoji popup with a search box for keyword, colour or gender, category tabs and a row of most used emojis, under the heading “All emojis in a single add-on”"
+                     alt="Emoji popup in the light theme showing the Smileys tab, beside the heading “Every emoji, one click away”"
                      width="1280" height="800"
                      loading="lazy">
             </button>
             <button type="button" class="screenshot"
-                    aria-label="Enlarge screenshot: Emoji popup in the dark theme, with the search box, category tabs and most used emojis">
+                    aria-label="Enlarge screenshot: Emoji popup in the dark theme showing the Animals tab, beside the heading “Light, dark or like your system”">
                 <img src="/images/projects/screenshots/emoji/2.png"
-                     alt="Emoji popup in the dark theme, with the search box, category tabs and most used emojis"
+                     alt="Emoji popup in the dark theme showing the Animals tab, beside the heading “Light, dark or like your system”"
                      width="1280" height="800"
                      loading="lazy">
             </button>
             <button type="button" class="screenshot"
-                    aria-label="Enlarge screenshot: People category in the Emoji popup with a highlighted row of Santa Claus emojis in different skin tones">
+                    aria-label="Enlarge screenshot: People tab of the Emoji popup with one emoji highlighted to choose its skin tone, beside the heading “Every skin tone”">
                 <img src="/images/projects/screenshots/emoji/3.png"
-                     alt="People category in the Emoji popup with a highlighted row of Santa Claus emojis in different skin tones"
+                     alt="People tab of the Emoji popup with one emoji highlighted to choose its skin tone, beside the heading “Every skin tone”"
                      width="1280" height="800"
                      loading="lazy">
             </button>
             <button type="button" class="screenshot"
-                    aria-label="Enlarge screenshot: Emoji Settings panel with theme, language, columns, rows and emoji size options">
+                    aria-label="Enlarge screenshot: Emoji settings with theme (light, dark, black or system), language, emoji style, emoji size, columns, rows and skin tone, beside the heading “Make it yours”">
                 <img src="/images/projects/screenshots/emoji/4.png"
-                     alt="Emoji Settings panel with theme, language, columns, rows and emoji size options" width="1280"
+                     alt="Emoji settings with theme (light, dark, black or system), language, emoji style, emoji size, columns, rows and skin tone, beside the heading “Make it yours”" width="1280"
                      height="800"
                      loading="lazy">
             </button>

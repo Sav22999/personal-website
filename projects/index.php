@@ -65,23 +65,10 @@ $canonical = '/projects/';
                 <img src="/images/projects/emoji.png" alt="">
             </div>
             <h3>Emoji</h3>
-            <p>Copy or insert any emoji with a click. Search by keywords, color, or gender.</p>
+            <p>Copy or insert any emoji with a click, in Firefox, Chrome, Edge and Thunderbird. Search by keywords, color,
+                or gender.</p>
             <ul class="project-tags">
                 <li>Browser extension</li>
-            </ul>
-        </a>
-        <a class="card" href="/projects/about/savmrl/">
-            <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 12h14M12 5l7 7-7 7"/>
-            </svg>
-            <div class="card-icon card-icon-project">
-                <img src="/images/projects/savmrl.png" alt="">
-            </div>
-            <h3>savmrl.it</h3>
-            <p>Free, anonymous link shortener and redirecting service. No registration, no tracking.</p>
-            <ul class="project-tags">
-                <li>Web</li>
             </ul>
         </a>
         <a class="card" href="/projects/about/accented-letters/">
@@ -169,7 +156,7 @@ $canonical = '/projects/';
                 <img src="/images/projects/savcomponents.png" alt="">
             </div>
             <h3>SavComponents</h3>
-            <p>81 ready-to-use web components for any website or web app. Standard HTML tags, no framework,
+            <p>83 ready-to-use web components for any website or web app. Standard HTML tags, no framework,
                 no build step, no dependencies. Five styles, customisable with CSS variables or a live customiser,
                 and an Academy with lessons and challenges to learn them.</p>
             <ul class="project-tags">
@@ -228,13 +215,14 @@ $canonical = '/projects/';
                 <img src="/images/projects/savoffice.png" alt="">
             </div>
             <h3>SavOffice</h3>
-            <p>A free, open office of your own: 20 apps that work together, from documents, spreadsheets,
-                presentations and PDFs to drive, calendar, email, forms and newsletters. One account, data in the European Union,
-                in the browser or in the desktop app for Mac, Windows and Linux.</p>
+            <p>A free, open office of your own: 23 apps that work together, from documents, spreadsheets,
+                presentations and PDFs to drive, calendar, email, forms, newsletters, file conversion and two-step
+                verification codes. One account, data in the European Union, in the browser or in the desktop app for Mac,
+                Windows and Linux.</p>
             <ul class="project-tags">
                 <li>Web app</li>
                 <li>Desktop app</li>
-                <li>20 apps</li>
+                <li>23 apps</li>
                 <li>In testing</li>
             </ul>
         </a>
@@ -298,6 +286,22 @@ $canonical = '/projects/';
         <span class="projects-divider-line"></span>
     </div>
     <div class="card-grid">
+        <a class="card faded" href="/projects/about/savmrl/">
+            <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+            <div class="card-icon card-icon-project">
+                <img src="/images/projects/savmrl.png" alt="">
+            </div>
+            <h3>savmrl.it</h3>
+            <p>Free link shortener with expiry dates, click limits and access codes, and add-ons for Firefox, Chrome and
+                Edge. <?= date('Y-m-d') >= '2026-12-28' ? 'Closed' : 'Closes' ?> on 28 December 2026.</p>
+            <ul class="project-tags">
+                <li>Web</li>
+                <li>Browser extension</li>
+            </ul>
+        </a>
         <a class="card faded" href="/projects/about/emoticolor/">
             <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                  stroke-linecap="round" stroke-linejoin="round">

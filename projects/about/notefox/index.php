@@ -21,7 +21,7 @@ $canonical = '/projects/about/notefox/';
                 "url": "https://www.saveriomorelli.com/"
             },
             "url": "https://www.notefox.eu",
-            "softwareVersion": "5.0.0.3",
+            "softwareVersion": "5.1",
             "offers": {
                 "@type": "Offer",
                 "price": "0",
@@ -85,7 +85,7 @@ $canonical = '/projects/about/notefox/';
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Users</span>
-                    <span class="book-meta-value">~13,500</span>
+                    <span class="book-meta-value">~18,700</span>
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">License</span>
@@ -93,7 +93,7 @@ $canonical = '/projects/about/notefox/';
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Latest version</span>
-                    <span class="book-meta-value">v5.0.0.3</span>
+                    <span class="book-meta-value">v5.1</span>
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Active</span>

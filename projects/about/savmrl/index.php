@@ -1,8 +1,9 @@
 <?php
 $current_page = 'projects';
 $title = 'savmrl.it';
-$description = 'savmrl.it — free URL shortener and redirect service with user accounts, expiry dates, click limits, access codes, analytics and API. A project by Saverio Morelli.';
+$description = 'savmrl.it — free URL shortener and redirect service with user accounts, expiry dates, click limits, access codes, analytics and API. A discontinued project by Saverio Morelli.';
 $canonical = '/projects/about/savmrl/';
+$closed = date('Y-m-d') >= '2026-12-28'; // the service and its add-ons stop on 28 December 2026
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -21,7 +22,7 @@ $canonical = '/projects/about/savmrl/';
                 "name": "Saverio Morelli",
                 "url": "https://www.saveriomorelli.com/"
             },
-            "url": "https://savmrl.it",
+            "url": "https://github.com/Sav22999/savmrl.it",
             "offers": {
                 "@type": "Offer",
                 "price": "0",
@@ -43,7 +44,15 @@ $canonical = '/projects/about/savmrl/';
         </svg>
         Back to projects
     </a>
-    <p class="section-label">Project</p>
+    <p class="section-label section-label-discontinued">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+             stroke-linejoin="round">
+            <polyline points="21 8 21 21 3 21 3 8"/>
+            <rect x="1" y="3" width="22" height="5"/>
+            <line x1="10" y1="12" x2="14" y2="12"/>
+        </svg>
+        Discontinued project
+    </p>
     <h1 class="section-title">savmrl.it</h1>
 </div>
 
@@ -53,11 +62,12 @@ $canonical = '/projects/about/savmrl/';
             <img src="/images/projects/savmrl.png" alt="savmrl.it icon">
         </div>
         <div class="addon-info">
-            <p class="addon-description">savmrl.it is a free URL shortener and redirect service. After creating a free
-                account, you can shorten links with optional expiry dates, a maximum number of openings, custom names,
-                access codes and configurable redirect delays. A statistics page tracks how many times each link has
-                been opened, and a QR code is generated for every link. The service supports multiple languages and
-                offers an API (v2) and companion browser add-ons for Firefox, Chrome and Edge.</p>
+            <p class="addon-description">savmrl.it was a free URL shortener and redirect service. With a free account,
+                you could shorten links with optional expiry dates, a maximum number of openings, custom names, access
+                codes and configurable redirect delays. A statistics page tracked how many times each link had been
+                opened, and a QR code was generated for every link. The service supported multiple languages and
+                offered an API (v2) and companion browser add-ons for Firefox, Chrome and Edge.
+                <?= $closed ? 'It was discontinued on 28 December 2026.' : 'It is discontinued: the service and its add-ons stop on 28 December 2026.' ?></p>
             <div class="book-meta">
                 <div class="book-meta-item">
                     <span class="book-meta-label">Type</span>
@@ -81,12 +91,11 @@ $canonical = '/projects/about/savmrl/';
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Active</span>
-                    <span class="book-meta-value">2024 – present <span
-                                class="book-meta-note">· <?php $years = date('Y') - 2024;
-                            echo $years === 0 ? 'less than a year' : $years . ($years === 1 ? ' year' : ' years'); ?></span></span>
+                    <span class="book-meta-value">2024 – 2026 <span class="book-meta-note">· 3 years</span></span>
                 </div>
             </div>
             <div class="book-actions">
+                <?php if (!$closed): ?>
                 <a href="https://savmrl.it" target="_blank" rel="noopener"
                    class="book-btn book-btn-primary">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -129,6 +138,7 @@ $canonical = '/projects/about/savmrl/';
                     </svg>
                     Install on Edge
                 </a>
+                <?php endif; ?>
                 <a href="https://github.com/Sav22999/savmrl.it" target="_blank" rel="noopener"
                    class="book-btn book-btn-secondary">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
