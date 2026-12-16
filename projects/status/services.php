@@ -64,6 +64,16 @@ return [
         ],
     ],
     [
+        'name' => 'SavOffice',
+        'icon' => '/images/projects/savoffice.png',
+        'url' => '/projects/about/savoffice/',
+        'more' => ['label' => 'Detailed status', 'url' => 'https://www.savoffice.eu/status/?lang=en'],
+        'services' => [
+            ['id' => 'savoffice-web', 'name' => 'Website and apps', 'type' => 'http', 'url' => 'https://www.savoffice.eu/?lang=en'],
+            ['id' => 'savoffice-api', 'name' => 'Accounts & database', 'type' => 'http', 'url' => 'https://www.savoffice.eu/savdrive/api/?r=auth.config'],
+        ],
+    ],
+    [
         'name' => 'SavComponents',
         'icon' => 'https://savcomponents.com/docs/logo.svg',
         'url' => 'https://savcomponents.com/',

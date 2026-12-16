@@ -1,7 +1,7 @@
 <?php
 $current_page = 'projects';
 $title = 'Projects';
-$description = 'Open-source projects by Saverio Morelli: Notefox, Sav PDF Viewer, SavComponents, SavAccount, browser extensions, and Illerom, the portal with the SavOffice suite and free games and apps.';
+$description = 'Open-source projects by Saverio Morelli: Notefox, Sav PDF Viewer, SavComponents, SavAccount, the SavOffice suite, browser extensions, and Illerom, the portal of free games and apps.';
 $canonical = '/projects/';
 ?>
 <!DOCTYPE html>
@@ -54,6 +54,26 @@ $canonical = '/projects/';
             <ul class="project-tags">
                 <li>Android</li>
                 <li>100K+ users</li>
+            </ul>
+        </a>
+        <a class="card" href="/projects/about/savoffice/">
+            <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+            <div class="card-icon card-icon-project">
+                <img src="/images/projects/savoffice.png" alt="">
+            </div>
+            <h3>SavOffice</h3>
+            <p>A free, open office of your own: 23 apps that work together, from documents, spreadsheets,
+                presentations and PDFs to drive, calendar, email, forms, newsletters, file conversion and two-step
+                verification codes. One account, data in the European Union, in the browser or in the desktop app for Mac,
+                Windows and Linux.</p>
+            <ul class="project-tags">
+                <li>Web app</li>
+                <li>Desktop app</li>
+                <li>23 apps</li>
+                <li>In testing</li>
             </ul>
         </a>
         <a class="card" href="/projects/about/emoji/">
@@ -198,32 +218,11 @@ $canonical = '/projects/';
             </div>
             <h3>Illerom</h3>
             <p>My portal of open projects to try right away, even before they are finished: 10 games like Chess,
-                ThinkHop, Forkville and Jigsaw, apps like FoodTrack, MyCurriculum and Fucina, and the SavOffice suite. Open
-                code, no adverts.</p>
+                ThinkHop, Forkville and Jigsaw, and apps like FoodTrack, MyCurriculum and Fucina. Open code, no adverts.</p>
             <ul class="project-tags">
                 <li>Portal</li>
-                <li>16 projects</li>
+                <li>15 projects</li>
                 <li>Open source</li>
-            </ul>
-        </a>
-        <a class="card" href="https://savoffice.eu/">
-            <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 12h14M12 5l7 7-7 7"/>
-            </svg>
-            <div class="card-icon card-icon-project">
-                <img src="/images/projects/savoffice.png" alt="">
-            </div>
-            <h3>SavOffice</h3>
-            <p>A free, open office of your own: 23 apps that work together, from documents, spreadsheets,
-                presentations and PDFs to drive, calendar, email, forms, newsletters, file conversion and two-step
-                verification codes. One account, data in the European Union, in the browser or in the desktop app for Mac,
-                Windows and Linux.</p>
-            <ul class="project-tags">
-                <li>Web app</li>
-                <li>Desktop app</li>
-                <li>23 apps</li>
-                <li>In testing</li>
             </ul>
         </a>
     </div>

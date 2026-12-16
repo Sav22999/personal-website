@@ -62,7 +62,7 @@ $canonical = '/';
                         {"@type": "SoftwareApplication", "name": "Sav PDF Viewer", "url": "https://www.savpdfviewer.com/"},
                         {"@type": "SoftwareSourceCode", "name": "SavComponents", "url": "https://www.savcomponents.com/"},
                         {"@type": "WebApplication", "name": "SavAccount", "url": "https://www.savaccount.eu/"},
-                        {"@type": "WebApplication", "name": "SavOffice", "url": "https://www.illerom.eu/savoffice/"}
+                        {"@type": "WebApplication", "name": "SavOffice", "url": "https://www.savoffice.eu/"}
                     ]
                 }
             ]
