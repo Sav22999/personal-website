@@ -163,7 +163,9 @@ $texts = [
             /* the ready files of the credit: stacked and in a row, light and dark, in the language of the panel and the other one */
             [$fh, $fstack, $fstack_t, $frow, $frow_t, $flight, $fdark] = $x['files'];
             $alt = ['it' => 'Sviluppato da Saverio Morelli', 'en' => 'Developed by Saverio Morelli'];
-            $dl = fn ($f) => '<a href="/images/brand/' . $f . '.svg" download="' . $f . '.svg">SVG</a> <a href="/images/brand/' . $f . '.png" download="' . $f . '.png">PNG</a>';
+            /* the version in the address: browsers keep images for up to a year */
+            $src = fn ($f) => '/images/brand/' . $f . '?v=' . filemtime($root . '/images/brand/' . $f);
+            $dl = fn ($f) => '<a href="' . $src("$f.svg") . '" download="' . $f . '.svg">SVG</a> <a href="' . $src("$f.png") . '" download="' . $f . '.png">PNG</a>';
             ?>
             <div class="bk bk-credit">
                 <h3><?= $fh ?></h3>
@@ -175,7 +177,7 @@ $texts = [
                             <?php foreach ([$l, $l === 'it' ? 'en' : 'it'] as $fl): ?>
                                 <div class="bk-pair">
                                     <?php foreach (['' => [$flight, 'bk-light'], '-dark' => [$fdark, 'bk-dark']] as $suffix => [$bg, $cls]): $f = "saveriomorelli-$kind-$fl$suffix"; ?>
-                                        <figure class="bk-tile <?= $cls ?>"><img src="/images/brand/<?= $f ?>.svg" alt="<?= $alt[$fl] ?>"><figcaption><?= $bg ?> · <span lang="<?= $fl ?>"><?= $fl === 'it' ? 'Italiano' : 'English' ?></span> · <?= $dl($f) ?></figcaption></figure>
+                                        <figure class="bk-tile <?= $cls ?>"><img src="<?= $src("$f.svg") ?>" alt="<?= $alt[$fl] ?>"><figcaption><?= $bg ?> · <span lang="<?= $fl ?>"><?= $fl === 'it' ? 'Italiano' : 'English' ?></span> · <?= $dl($f) ?></figcaption></figure>
                                     <?php endforeach; ?>
                                 </div>
                             <?php endforeach; ?>

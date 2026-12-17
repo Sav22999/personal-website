@@ -3146,8 +3146,8 @@ footer {
 .bk .bk-tile img { display: block; max-width: 100%; height: 3.4em; width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
 .bk .bk-v-icon .bk-tile img { height: 4.5em; }
 .bk .bk-v-name .bk-tile img { height: 2.4em; }
-.bk .bk-v-credit .bk-tile img { height: 3.6em; }
-.bk .bk-v-credit-row .bk-tile img { height: 1.7em; }
+.bk .bk-v-credit .bk-tile img { height: 4.25em; }
+.bk .bk-v-credit-row .bk-tile img { height: 1.53em; }
 .bk-credit { margin-top: 1.4em; }
 .bk-credit .bk-pair + .bk-pair { margin-top: .8em; }
 .bk .bk-tile figcaption { font-size: .85em; text-align: center; }
