@@ -66,7 +66,7 @@ function email_layout(string $content, array $o): string
     <tr><td class="px" style="background-color:#ffffff;padding:36px 40px 32px;">' . $content . '</td></tr>
     <!-- Footer -->
     <tr><td class="px" style="background-color:#F7F9FC;border-top:1px solid #E3E8F0;border-radius:0 0 16px 16px;padding:22px 40px;text-align:center;">
-      <p style="margin:0 0 10px;font-size:14px;color:#7A879E;">Sviluppato con <span style="color:#F2A27A;font-size:15px;">&#9829;</span> da <a href="' . email_esc($o['credit_url']) . '" target="_blank" style="font-family:' . $brand . ';color:#14264A;text-decoration:none;font-size:15px;">Saverio Morelli</a></p>
+      <p style="margin:0 0 10px;font-size:14px;color:#7A879E;">Sviluppato da <a href="' . email_esc($o['credit_url']) . '" target="_blank" style="font-family:' . $brand . ';color:#14264A;text-decoration:none;font-size:15px;">Saverio Morelli</a></p>
       <p style="margin:0;font-size:12px;line-height:1.6;color:#9AA5B8;">' . ($o['footer_note'] ?? '') . '</p>
     </td></tr>
   </table>
