@@ -65,15 +65,15 @@ $canonical = '/projects/';
                 <img src="/images/projects/savoffice.png" alt="">
             </div>
             <h3>SavOffice</h3>
-            <p>A free, open office of your own: 23 apps that work together, from documents, spreadsheets,
-                presentations and PDFs to drive, calendar, email, forms, newsletters, file conversion and two-step
-                verification codes. One account, data in the European Union, in the browser or in the desktop app for Mac,
-                Windows and Linux.</p>
+            <p>A free, open office of your own: 29 apps that work together, from documents, spreadsheets,
+                presentations and PDFs to drive, calendar, email, encrypted chats, classes, invitations, forms,
+                newsletters, file conversion and two-step verification codes. One account, data in the European Union,
+                in the browser or in the desktop app for Mac, Windows and Linux.</p>
             <ul class="project-tags">
                 <li>Web app</li>
                 <li>Desktop app</li>
-                <li>23 apps</li>
-                <li>In testing</li>
+                <li>29 apps</li>
+                <li>Stable</li>
             </ul>
         </a>
         <a class="card" href="/projects/about/emoji/">

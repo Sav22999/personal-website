@@ -1,7 +1,7 @@
 <?php
 $current_page = 'projects';
 $title = 'SavOffice';
-$description = 'SavOffice: a free, open-source office of 23 apps that work together, from documents, spreadsheets and presentations to drive, calendar and email. One account, data in the European Union. A project by Saverio Morelli.';
+$description = 'SavOffice: a free, open-source office of 29 apps that work together, from documents, spreadsheets and presentations to drive, calendar, email, encrypted chats and classes. One account, data in the European Union. A project by Saverio Morelli.';
 $canonical = '/projects/about/savoffice/';
 ?>
 <!DOCTYPE html>
@@ -32,8 +32,9 @@ $canonical = '/projects/about/savoffice/';
             <img src="/images/projects/savoffice.png" alt="SavOffice icon">
         </div>
         <div class="addon-info">
-            <p class="addon-description">A free, open office of your own: 23 apps that work together, from documents,
-                spreadsheets, presentations and PDFs to drive, calendar, email, forms and newsletters. One account opens
+            <p class="addon-description">A free, open office of your own: 29 apps that work together, from documents,
+                spreadsheets, presentations and PDFs to drive, calendar, email, encrypted chats, classes, invitations,
+                forms and newsletters. One account opens
                 them all, what you make is kept in your own drive, and the data stays in the European Union. It works in
                 the browser, or in the desktop app for Mac, Windows and Linux, which installs the apps one by one and
                 opens them without a connection too.</p>
@@ -44,7 +45,7 @@ $canonical = '/projects/about/savoffice/';
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Apps</span>
-                    <span class="book-meta-value">23</span>
+                    <span class="book-meta-value">29</span>
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Platforms</span>
@@ -60,7 +61,7 @@ $canonical = '/projects/about/savoffice/';
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Desktop app</span>
-                    <span class="book-meta-value">v1.4.0 <span class="book-meta-note">· 16 December 2026</span></span>
+                    <span class="book-meta-value">v1.7.0 <span class="book-meta-note">· 19 December 2026</span></span>
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">First release</span>
@@ -68,7 +69,7 @@ $canonical = '/projects/about/savoffice/';
                 </div>
                 <div class="book-meta-item">
                     <span class="book-meta-label">Status</span>
-                    <span class="book-meta-value">In testing</span>
+                    <span class="book-meta-value">Stable</span>
                 </div>
             </div>
             <div class="book-actions">
@@ -141,28 +142,34 @@ $canonical = '/projects/about/savoffice/';
 
 <section class="section" style="padding-top: 0;">
     <div class="addon-timeline">
-        <h2 class="addon-timeline-title">The 23 apps</h2>
+        <h2 class="addon-timeline-title">The 29 apps</h2>
         <ul style="padding-left: 1.2rem;">
             <li><a href="https://www.savoffice.eu/apps/savdocuments/" target="_blank" rel="noopener"><strong>SavDocuments</strong></a>: Real documents, without the clutter.</li>
             <li><a href="https://www.savoffice.eu/apps/savspreadsheets/" target="_blank" rel="noopener"><strong>SavSpreadsheets</strong></a>: Numbers, clear and together.</li>
             <li><a href="https://www.savoffice.eu/apps/savpresentations/" target="_blank" rel="noopener"><strong>SavPresentations</strong></a>: Presentations, without the weight.</li>
             <li><a href="https://www.savoffice.eu/apps/savpdfs/" target="_blank" rel="noopener"><strong>SavPdfs</strong></a>: Read a PDF, and really change it.</li>
             <li><a href="https://www.savoffice.eu/apps/savbooks/" target="_blank" rel="noopener"><strong>SavBooks</strong></a>: From the first chapter to the e-book.</li>
-            <li><a href="https://www.savoffice.eu/apps/savnotes/" target="_blank" rel="noopener"><strong>SavNotes</strong></a>: Your notebooks, by hand or typed.</li>
+            <li><a href="https://www.savoffice.eu/apps/savnotes/" target="_blank" rel="noopener"><strong>SavNotebooks</strong></a>: Your notebooks, by hand or typed.</li>
             <li><a href="https://www.savoffice.eu/apps/savwhiteboard/" target="_blank" rel="noopener"><strong>SavWhiteboard</strong></a>: A board without edges.</li>
             <li><a href="https://www.savoffice.eu/apps/savdiagrams/" target="_blank" rel="noopener"><strong>SavDiagrams</strong></a>: Ideas in order, at a glance.</li>
+            <li><a href="https://www.savoffice.eu/apps/savscores/" target="_blank" rel="noopener"><strong>SavScores</strong></a>: Music on paper, note by note.</li>
             <li><a href="https://www.savoffice.eu/apps/savdrive/" target="_blank" rel="noopener"><strong>SavDrive</strong></a>: Your files, in a drive of your own.</li>
             <li><a href="https://www.savoffice.eu/apps/savphotos/" target="_blank" rel="noopener"><strong>SavPhotos</strong></a>: Your photos and videos, day by day.</li>
             <li><a href="https://www.savoffice.eu/apps/savmail/" target="_blank" rel="noopener"><strong>SavMail</strong></a>: All your email, in one place.</li>
+            <li><a href="https://www.savoffice.eu/apps/savchats/" target="_blank" rel="noopener"><strong>SavChats</strong></a>: Encrypted messages, no phone number.</li>
             <li><a href="https://www.savoffice.eu/apps/savcalendar/" target="_blank" rel="noopener"><strong>SavCalendar</strong></a>: Your time, in one calendar.</li>
             <li><a href="https://www.savoffice.eu/apps/savcontacts/" target="_blank" rel="noopener"><strong>SavContacts</strong></a>: Your contacts, tidy and yours.</li>
             <li><a href="https://www.savoffice.eu/apps/savtasks/" target="_blank" rel="noopener"><strong>SavTasks</strong></a>: Everything to do, in one place.</li>
             <li><a href="https://www.savoffice.eu/apps/savschedules/" target="_blank" rel="noopener"><strong>SavSchedules</strong></a>: Find the date. Hand out the slots.</li>
             <li><a href="https://www.savoffice.eu/apps/savforms/" target="_blank" rel="noopener"><strong>SavForms</strong></a>: Ask anything, see every answer.</li>
+            <li><a href="https://www.savoffice.eu/apps/savinvites/" target="_blank" rel="noopener"><strong>SavInvites</strong></a>: Invitations people love to answer.</li>
+            <li><a href="https://www.savoffice.eu/apps/savclasses/" target="_blank" rel="noopener"><strong>SavClasses</strong></a>: Your classes, all in one place.</li>
             <li><a href="https://www.savoffice.eu/apps/savnewsletters/" target="_blank" rel="noopener"><strong>SavNewsletters</strong></a>: Newsletters written, approved and sent as a team.</li>
             <li><a href="https://www.savoffice.eu/apps/savsplits/" target="_blank" rel="noopener"><strong>SavSplits</strong></a>: Shared expenses, settled without fuss.</li>
             <li><a href="https://www.savoffice.eu/apps/savpodcasts/" target="_blank" rel="noopener"><strong>SavPodcasts</strong></a>: Your podcasts, from their own feeds.</li>
             <li><a href="https://www.savoffice.eu/apps/savreads/" target="_blank" rel="noopener"><strong>SavReads</strong></a>: Read later, in peace.</li>
+            <li><a href="https://www.savoffice.eu/apps/savtrackers/" target="_blank" rel="noopener"><strong>SavTrackers</strong></a>: Track what matters to you, your way.</li>
+            <li><a href="https://www.savoffice.eu/apps/savdiary/" target="_blank" rel="noopener"><strong>SavDiary</strong></a>: Your diary, yours only.</li>
             <li><a href="https://www.savoffice.eu/apps/savconverter/" target="_blank" rel="noopener"><strong>SavConverter</strong></a>: Every file, in the format you need.</li>
             <li><a href="https://www.savoffice.eu/apps/savcompresser/" target="_blank" rel="noopener"><strong>SavCompresser</strong></a>: Every file, lighter.</li>
             <li><a href="https://www.savoffice.eu/apps/savauthenticator/" target="_blank" rel="noopener"><strong>SavAuthenticator</strong></a>: Your verification codes, safe.</li>
